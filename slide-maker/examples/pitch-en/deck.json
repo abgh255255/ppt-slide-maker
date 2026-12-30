@@ -1,0 +1,207 @@
+{
+  "meta": {
+    "title": "Ledgerly — AI reconciliation for modern finance teams",
+    "author": "Ledgerly",
+    "language": "en",
+    "direction": "ltr",
+    "theme": "violet-future",
+    "motion": true,
+    "morph": true
+  },
+  "brand": {"name": "Ledgerly", "footer": "Seed round • Confidential"},
+  "slides": [
+    {
+      "layout": "cover",
+      "section": "Seed round 2026",
+      "eyebrow": "Seed round · €4M",
+      "title": "Close the books\nin hours, not weeks",
+      "subtitle": "Ledgerly reconciles 100% of your transactions with AI agents that learn your chart of accounts.",
+      "meta": [
+        {"label": "Company", "value": "Ledgerly"},
+        {"label": "Raise", "value": "€4M seed"},
+        {"label": "Date", "value": "Q3 2026"}
+      ],
+      "notes": "Open with the pain: month-end close. One sentence, then move on."
+    },
+    {
+      "layout": "agenda",
+      "section": "Agenda",
+      "eyebrow": "Agenda",
+      "title": "What we will cover",
+      "lede": "Five minutes, one decision.",
+      "no_image": true,
+      "items": [
+        {"title": "The problem", "desc": "Month-end close is manual, slow and error-prone"},
+        {"title": "Our solution", "desc": "Autonomous reconciliation agents"},
+        {"title": "Traction", "desc": "From design partners to 38 paying teams"},
+        {"title": "Market & timing", "desc": "A €14B workflow category going AI-native"},
+        {"title": "The ask", "desc": "€4M to reach 200 customers"}
+      ]
+    },
+    {
+      "layout": "cards",
+      "section": "The problem",
+      "eyebrow": "Why it hurts",
+      "title": "Finance teams are drowning in matching",
+      "items": [
+        {"icon": "clock", "title": "9 days to close", "text": "The average mid-market team spends nine working days every month matching statements by hand."},
+        {"icon": "file-spreadsheet", "title": "14 tools, zero truth", "text": "Data lives in ERPs, spreadsheets and inboxes; nobody trusts the same number twice.", "highlight": true},
+        {"icon": "flag", "title": "1 in 40 mismatched", "text": "Errors surface during audits, when fixing them is slowest and most expensive."}
+      ]
+    },
+    {
+      "layout": "stats",
+      "section": "Traction",
+      "eyebrow": "Traction in 2026",
+      "title": "Proof that it works",
+      "items": [
+        {"value": "38", "label": "Paying teams", "note": "Up from 9 in January", "icon": "building-2"},
+        {"value": "92", "unit": "%", "label": "Lines auto-matched", "note": "Median across customers", "icon": "sparkles"},
+        {"value": "11", "unit": "hrs", "label": "Saved per close", "note": "Self-reported, before review", "icon": "timer"},
+        {"value": "3.1", "unit": "x", "label": "Net revenue retention", "note": "Trailing twelve months", "icon": "trending-up"}
+      ],
+      "note": "All figures as of 31 August 2026, unaudited."
+    },
+    {
+      "layout": "steps",
+      "section": "Our solution",
+      "eyebrow": "How Ledgerly works",
+      "title": "Three steps to a clean ledger",
+      "items": [
+        {"title": "Connect", "text": "One-click sync with 40+ ERPs, banks and billing tools.", "icon": "plug"},
+        {"title": "Match", "text": "Agents propose matches with a confidence score and an audit trail.", "icon": "git-compare-arrows"},
+        {"title": "Approve", "text": "Your team reviews only the 8% of lines that need a human.", "icon": "shield-check"}
+      ]
+    },
+    {
+      "layout": "chart",
+      "section": "Traction",
+      "eyebrow": "Revenue mix",
+      "title": "Where ARR comes from",
+      "insight": "76% of ARR is annual contracts — revenue is predictable before we scale GTM.",
+      "bullets": [
+        "Annual plans: 76% of ARR",
+        "Monthly + usage: 24%",
+        "Churn under 4% for annual plans"
+      ],
+      "chart": {
+        "type": "doughnut",
+        "categories": ["Annual plans", "Monthly plans", "Usage fees"],
+        "series": [{"name": "ARR", "values": [76, 16, 8]}],
+        "colors": ["#7C6CF5", "#4CC9B0", "#E8B33D"],
+        "show_legend": true,
+        "show_labels": true
+      }
+    },
+    {
+      "layout": "chart",
+      "section": "Traction",
+      "eyebrow": "Growth",
+      "title": "ARR growth, last 12 months",
+      "chart": {
+        "type": "line",
+        "categories": ["Sep", "Nov", "Jan", "Mar", "May", "Jul", "Aug"],
+        "series": [
+          {"name": "ARR (€k)", "values": [120, 190, 260, 390, 520, 710, 840]},
+          {"name": "Plan", "values": [130, 180, 250, 350, 480, 640, 760]}
+        ],
+        "colors": ["#7C6CF5", "#4CC9B0"],
+        "show_labels": false,
+        "show_legend": true,
+        "number_format": "#,##0"
+      }
+    },
+    {
+      "layout": "split",
+      "section": "Market",
+      "eyebrow": "Market & timing",
+      "title": "A €14B workflow\nis going AI-native",
+      "body": "Mid-market finance teams are under pressure to close faster with the same headcount. Foundation models finally make reconciliation reliable enough to automate.",
+      "bullets": [
+        "€14B addressable spend across ERP add-ons and close tools",
+        "Cloud accounting adoption above 70% in our target segment",
+        "EU e-invoicing mandates create urgency through 2028"
+      ],
+      "stat": {"value": "€14", "unit": "B", "label": "Addressable market"},
+      "image": {"query": "modern office finance technology", "cache_key": "pitch-office", "art": "grid", "seed": 22}
+    },
+    {
+      "layout": "compare",
+      "section": "Why us",
+      "eyebrow": "Why Ledgerly wins",
+      "title": "Spreadsheets vs. autonomous close",
+      "left": {
+        "icon": "file-spreadsheet",
+        "title": "Spreadsheets + rules",
+        "items": ["Brittle if/else rules", "Breaks when vendors change formats", "No audit trail of decisions", "Weeks of implementation"]
+      },
+      "right": {
+        "icon": "sparkles",
+        "title": "Ledgerly agents",
+        "items": ["Learns each team's matching logic", "Handles messy real-world formats", "Every match explained and logged", "Live in under 5 days"]
+      },
+      "verdict": "Verdict: we sell a closed month, not another spreadsheet."
+    },
+    {
+      "layout": "timeline",
+      "section": "Roadmap",
+      "eyebrow": "Next 18 months",
+      "title": "From 38 to 200 teams",
+      "items": [
+        {"label": "Q4 2026", "title": "EU expansion", "text": "Localize for France and Germany; multi-entity consolidation"},
+        {"label": "Q2 2027", "title": "Audit workspace", "text": "One-click auditor portal with evidence requests"},
+        {"label": "Q4 2027", "title": "200 customers", "text": "€8M ARR, 45% gross margin expansion"},
+        {"label": "Q2 2028", "title": "Forecasting", "text": "Continuous close feeds live cash forecasting"}
+      ]
+    },
+    {
+      "layout": "table",
+      "section": "The ask",
+      "eyebrow": "Use of funds",
+      "title": "€4M to reach 200 customers",
+      "columns": ["Area", "Share", "What it buys", "Milestone"],
+      "rows": [
+        ["Engineering", "45%", "6 engineers, agent reliability", "99.9% match accuracy"],
+        ["Go-to-market", "35%", "2 account executives, 1 marketer", "200 paying teams"],
+        ["Product & design", "12%", "Audit workspace, forecasting", "2 new modules"],
+        ["Operations", "8%", "Security, finance, legal", "SOC 2 Type II"]
+      ],
+      "highlight_row": 1,
+      "col_widths": [2.4, 1.2, 4.6, 3.733],
+      "note": "Runway: 24 months. Target metrics are board-approved and reviewed monthly."
+    },
+    {
+      "layout": "statement",
+      "section": "Vision",
+      "eyebrow": "Our belief",
+      "text": "Every finance team deserves a close that finishes itself — with numbers they can defend in front of an auditor.",
+      "author": "Maya Lindqvist",
+      "role": "Co-founder & CEO, Ledgerly"
+    },
+    {
+      "layout": "team",
+      "section": "Team",
+      "eyebrow": "Founders",
+      "title": "Built by operators from finance and AI",
+      "items": [
+        {"name": "Maya Lindqvist", "role": "CEO", "note": "Former controller at Klarna; closed 90+ entities"},
+        {"name": "Daniel Okafor", "role": "CTO", "note": "Built matching systems at Wise; ML PhD, KTH"},
+        {"name": "Sofia Marino", "role": "VP Product", "note": "Led ERP integrations at SAP Concur"},
+        {"name": "Jonas Weber", "role": "VP Sales", "note": "Scaled fintech sales from €1M to €20M ARR"}
+      ]
+    },
+    {
+      "layout": "closing",
+      "section": "Thank you",
+      "eyebrow": "Let's close the books together",
+      "title": "Let's talk",
+      "subtitle": "We are raising €4M. The round closes in November — we would love to show you a live close.",
+      "contacts": [
+        {"icon": "mail", "value": "maya@ledgerly.io"},
+        {"icon": "globe", "value": "ledgerly.io"},
+        {"icon": "calendar", "value": "Book a demo: cal.com/ledgerly"}
+      ],
+      "notes": "Ask for the next step: a 30-minute technical deep dive with Daniel."
+    }
+  ]
+}

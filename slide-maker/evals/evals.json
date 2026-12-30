@@ -1,0 +1,66 @@
+{
+  "skill_name": "slide-maker",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "برای جلسهٔ هفتهٔ آیندهٔ هیئت‌مدیره یک ارائهٔ ۱۲ اسلایدی فارسی دربارهٔ «برنامهٔ رشد فروش آنلاین ۱۴۰۵» شرکت «راهکار» می‌خواهم: هدف رشد ۴۰ درصدی، سه کانال اصلی، بودجهٔ پیشنهادی و ریسک‌ها. اول چند گزینهٔ ظاهری نشانم بده بعد بساز.",
+      "expected_output": "The agent first produces 3 style directions with a comparison sheet (PNG) and asks the user to choose; after the user picks, it builds a 12-slide Persian RTL .pptx with entrance animations and Morph transitions, renders it in PowerPoint, checks it, and delivers the pptx plus contact sheet with a Persian summary.",
+      "files": [],
+      "expectations": [
+        "Before building the full deck, the agent runs scripts/propose_styles.py (or equivalent) and shows a style_proposals.png / proposals.json with three distinct theme options",
+        "The agent asks the user to pick a style before building, unless the user already fixed it",
+        "The final deck is a .pptx with exactly 12 slides in Persian (RTL), including a cover, an agenda or section divider, and a closing slide",
+        "The deck uses native editable objects: text boxes, shapes, and at least one native chart or table",
+        "The build report shows morph_transitions = 11 and animated_slides = 12 (default motion on)",
+        "render_qa.py was run with real PowerPoint and the agent read the contact sheet / slide PNGs before delivering",
+        "The delivered summary is in Persian and names the pptx path, theme, slide count, motion, and the bundled-font note"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Turn my notes below into an English pitch deck (around 10-12 slides). I don't care about the style, pick something modern for an AI startup.\n\nCompany: Verdigris. Product: an AI copilot for building-energy audits. Problem: audits take 6 weeks and cost $40k. Solution: inspectors take photos, Verdigris drafts the report in 48h. Traction: 12 pilot buildings, 3 paid, $18k MRR. Market: $9B commercial energy audit spend in the US+EU. Ask: $3.5M seed to hire 4 engineers and get 40 buildings. Team: ex-Autodesk, ex-Siemens, PhD in building physics. Email: hello@verdigris.ai",
+      "expected_output": "The agent picks a fitting theme itself (e.g. violet-future or emerald-night), explains the choice briefly, builds an 11-12 slide English LTR deck with native charts/stats, runs the PowerPoint QA render, fixes issues, and delivers the pptx + contact sheet.",
+      "files": [],
+      "expectations": [
+        "The agent does not hard-stop for a style choice since the user said 'pick something' — it chooses a theme that fits an AI/energy startup and says why",
+        "Deck is English LTR (meta language en, direction ltr) with 10-12 slides",
+        "Deck includes a problem slide, a traction slide with the given numbers ($18k MRR, 12 pilots, 3 paid), a market slide ($9B), an ask slide ($3.5M), and a team slide",
+        "All facts come from the user's notes — no invented customers, revenue figures, dates, or market numbers",
+        "At least one native chart (e.g. MRR or use of funds) is present and its underlying values match the notes",
+        "The deck has entrance animations on every slide and Morph on slides 2..N; draft numbers are labelled or clearly sourced in speaker notes",
+        "A contact sheet / rendered PNGs exist and the agent inspected them before final delivery"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "I have a 30-page Persian research report in report.pdf about water scarcity in Isfahan. Make it a conference talk deck. The style should be calm and academic.",
+      "expected_output": "The agent reads the PDF, extracts the key numbers and findings, maps them to ~14 slides with academic theme sage-paper (RTL, Persian), keeps every number faithful to the report, uses native charts/tables for data, adds speaker notes, and performs the QA loop.",
+      "files": [
+        "examples/strategy-fa/deck.json"
+      ],
+      "expectations": [
+        "The agent reads the input document first and does not invent figures — chart/table/stat values trace back to the report",
+        "Direction is RTL with Persian digits in prose and correct ZWNJ in compounds",
+        "A calm academic theme (sage-paper or blue-swiss) is used, with a section divider per part",
+        "Charts are native and categories read right-to-left; tables reverse column order in RTL",
+        "Speaker notes exist for key slides and unattributed numbers are flagged to the user",
+        "The final deck was rendered via PowerPoint and visually checked; the persisted QA artifacts exist",
+        "No copied sentences from the report appear as walls of text on slides (paraphrased, one idea per slide)"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Rebuild this deck visually — same content, modern look, keep it Persian. File: examples/strategy-fa/deck.json. Also add smooth transition between slides.",
+      "expected_output": "The agent uses the existing content (no need to ask for style if it picks via proposals or presents options), builds with a consistent theme, verifies Morph transitions in PowerPoint (EntryEffect 3954), and reports what changed.",
+      "files": [
+        "examples/strategy-fa/deck.json"
+      ],
+      "expectations": [
+        "The agent runs build_deck.py on the spec (or an adapted copy) and does not drop or rewrite the substance of the existing slides",
+        "Morph transitions are present on every slide after the first and confirmed via render_qa.py (inspect summary shows Morph 3954, slide 1 Fade)",
+        "The agent delivers rendered evidence (contact sheet and/or slide PNGs) and reports slide count, theme, morph count and any issues fixed",
+        "If the agent changed the layout code rather than the spec, the change is general (not hard-coded for one slide) and the demo deck is re-rendered"
+      ]
+    }
+  ]
+}

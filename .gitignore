@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Runtime caches and generated output (regenerate with the scripts)
+slide-maker/assets/_cache/
+slide-maker/examples/*/out/
+slide-maker/out/
+out/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

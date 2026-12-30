@@ -1,0 +1,322 @@
+{
+  "saffron-teal": {
+    "name_en": "Turquoise & Saffron",
+    "name_fa": "فیروزه‌ای و زعفرانی",
+    "mood_fa": "مدرن، گرم و ایرانی؛ ترکیب فیروزه‌ای عمیق با زعفرانی و کرم کاغذی",
+    "use_fa": "کسب‌وکار، معرفی شرکت، گزارش سالانه، پروپوزال",
+    "tags_fa": [
+      "سازمانی",
+      "گرم",
+      "ایرانی-مدرن"
+    ],
+    "art": "girih",
+    "dark_slides": false,
+    "colors": {
+      "bg": "#F7F2E8",
+      "bg_alt": "#EFE7D8",
+      "surface": "#FFFDF8",
+      "ink": "#132029",
+      "muted": "#5B6670",
+      "line": "#E4DACA",
+      "primary": "#0E7C7B",
+      "primary_ink": "#FFFFFF",
+      "primary_tint": "#D8EBE8",
+      "secondary": "#E2A23A",
+      "secondary_ink": "#211707",
+      "accent": "#C4553B",
+      "hero_bg": "#0C1A28",
+      "hero_bg2": "#0C5E63",
+      "hero_ink": "#F8F2E6",
+      "hero_muted": "#C9D6D8",
+      "art_colors": [
+        "#0C1A28",
+        "#0C5E63",
+        "#E2A23A",
+        "#C4553B",
+        "#F8F2E6"
+      ]
+    },
+    "mood_en": "Modern, warm and Persian - deep turquoise with saffron and paper cream",
+    "use_en": "Business, company profile, annual report, proposals"
+  },
+  "midnight-gold": {
+    "name_en": "Midnight & Gold",
+    "name_fa": "شب و طلایی",
+    "mood_fa": "لوکس، تیره و پرستیژ؛ سرمه‌ای شب با طلایی گرم و بنفش الکتریک",
+    "use_fa": "برند لوکس، مراسم و رویداد، معرفی محصول پریمیوم، گالری",
+    "tags_fa": [
+      "لوکس",
+      "تیره",
+      "پریمیوم"
+    ],
+    "art": "rings",
+    "dark_slides": true,
+    "colors": {
+      "bg": "#0F1626",
+      "bg_alt": "#0B1120",
+      "surface": "#18223A",
+      "ink": "#F5F1E8",
+      "muted": "#A9B2C3",
+      "line": "#2A3652",
+      "primary": "#E3B25A",
+      "primary_ink": "#1A1408",
+      "primary_tint": "#26304A",
+      "secondary": "#7C6CF5",
+      "secondary_ink": "#FFFFFF",
+      "accent": "#4CC9B0",
+      "hero_bg": "#090F1C",
+      "hero_bg2": "#1B2440",
+      "hero_ink": "#F7F2E6",
+      "hero_muted": "#B8C0D4",
+      "art_colors": [
+        "#0B1224",
+        "#2A2F55",
+        "#E3B25A",
+        "#7C6CF5",
+        "#F7F2E6"
+      ]
+    },
+    "mood_en": "Luxurious, dark and prestigious - midnight navy with warm gold and electric violet",
+    "use_en": "Luxury brands, events, premium launches, galleries"
+  },
+  "sage-paper": {
+    "name_en": "Sage & Paper",
+    "name_fa": "مریم‌گلی و کاغذ",
+    "mood_fa": "آرام، دانشگاهی و مکتوب؛ سبز مریم‌گلی با کارامل روی کاغذ گرم",
+    "use_fa": "پایان‌نامه، پژوهش، آموزش، وبینار علمی، کتاب‌خوانی",
+    "tags_fa": [
+      "آکادمیک",
+      "آرام",
+      "اورگانیک"
+    ],
+    "art": "waves",
+    "dark_slides": false,
+    "colors": {
+      "bg": "#F4F1E7",
+      "bg_alt": "#EAE6D8",
+      "surface": "#FCFAF4",
+      "ink": "#23302A",
+      "muted": "#61706A",
+      "line": "#DBD8C9",
+      "primary": "#55705A",
+      "primary_ink": "#FFFFFF",
+      "primary_tint": "#E1E8DC",
+      "secondary": "#C98A4B",
+      "secondary_ink": "#241606",
+      "accent": "#A44A3F",
+      "hero_bg": "#24332B",
+      "hero_bg2": "#3F5847",
+      "hero_ink": "#F5F1E6",
+      "hero_muted": "#CBD6CB",
+      "art_colors": [
+        "#24332B",
+        "#4F6B57",
+        "#C98A4B",
+        "#E8D9B8",
+        "#F5F1E6"
+      ]
+    },
+    "mood_en": "Calm, academic and literary - sage green with caramel on warm paper",
+    "use_en": "Thesis defence, research, education, science talks"
+  },
+  "coral-editorial": {
+    "name_en": "Coral Editorial",
+    "name_fa": "مرجانی و ادیتوریال",
+    "mood_fa": "جسور، گرم و مجله‌ای؛ مرجانی پرانرژی با سبزآبی و زرد گل ختمی",
+    "use_fa": "کمپین بازاریابی، برندینگ، استارتاپ، محتوای خلاقانه",
+    "tags_fa": [
+      "جسور",
+      "گرم",
+      "خلاقانه"
+    ],
+    "art": "mesh",
+    "dark_slides": false,
+    "colors": {
+      "bg": "#FBF4EC",
+      "bg_alt": "#F4E6D9",
+      "surface": "#FFFFFF",
+      "ink": "#2A211B",
+      "muted": "#74655C",
+      "line": "#EADCCC",
+      "primary": "#E4573D",
+      "primary_ink": "#FFFFFF",
+      "primary_tint": "#FBE0D7",
+      "secondary": "#1E6E6A",
+      "secondary_ink": "#FFFFFF",
+      "accent": "#F3B33D",
+      "hero_bg": "#231A17",
+      "hero_bg2": "#7A2E20",
+      "hero_ink": "#FFF7EC",
+      "hero_muted": "#E8CDBD",
+      "art_colors": [
+        "#1E1614",
+        "#8C3323",
+        "#E4573D",
+        "#F3B33D",
+        "#2A8C86"
+      ]
+    },
+    "mood_en": "Bold, warm and magazine-like - energetic coral with teal and hibiscus yellow",
+    "use_en": "Marketing campaigns, branding, startups, creative work"
+  },
+  "violet-future": {
+    "name_en": "Violet Future",
+    "name_fa": "بنفش آینده",
+    "mood_fa": "فناورانه و جوان؛ نیلی الکتریک با لیمویی نئون و مرجانی",
+    "use_fa": "استارتاپ، هوش مصنوعی، فناوری، دیجیتال مارکتینگ",
+    "tags_fa": [
+      "فناوری",
+      "جوان",
+      "پرانرژی"
+    ],
+    "art": "grid",
+    "dark_slides": false,
+    "colors": {
+      "bg": "#F6F4FB",
+      "bg_alt": "#ECE8F7",
+      "surface": "#FFFFFF",
+      "ink": "#1D1830",
+      "muted": "#655E7E",
+      "line": "#E3DDF2",
+      "primary": "#5B3DF5",
+      "primary_ink": "#FFFFFF",
+      "primary_tint": "#E6E0FF",
+      "secondary": "#C6F24E",
+      "secondary_ink": "#16200A",
+      "accent": "#FF7A59",
+      "hero_bg": "#0E0A24",
+      "hero_bg2": "#2B1E7A",
+      "hero_ink": "#F7F5FF",
+      "hero_muted": "#C5BFEA",
+      "art_colors": [
+        "#0E0A24",
+        "#2B1E7A",
+        "#7C5CFF",
+        "#FF8A5B",
+        "#C6F24E"
+      ]
+    },
+    "mood_en": "Techy and youthful - electric indigo with neon lime and coral",
+    "use_en": "Startups, AI, technology, digital marketing"
+  },
+  "blue-swiss": {
+    "name_en": "Swiss Blue",
+    "name_fa": "آبی سوئیسی",
+    "mood_fa": "دقیق، مطمئن و شرکتی؛ کبالت با خاکستری روشن و یک لهجه کهربایی",
+    "use_fa": "گزارش مالی، مشاوره، سازمانی، پیشنهاد فنی",
+    "tags_fa": [
+      "شرکتی",
+      "مطمئن",
+      "مینیمال"
+    ],
+    "art": "waves",
+    "dark_slides": false,
+    "colors": {
+      "bg": "#F5F7FA",
+      "bg_alt": "#E8EDF5",
+      "surface": "#FFFFFF",
+      "ink": "#0F1E33",
+      "muted": "#56657A",
+      "line": "#DCE3EC",
+      "primary": "#1F5BD8",
+      "primary_ink": "#FFFFFF",
+      "primary_tint": "#DDE7FC",
+      "secondary": "#F2B33D",
+      "secondary_ink": "#201503",
+      "accent": "#E0574A",
+      "hero_bg": "#0B1B36",
+      "hero_bg2": "#1B3F86",
+      "hero_ink": "#F6F8FC",
+      "hero_muted": "#BFCBE0",
+      "art_colors": [
+        "#0B1B36",
+        "#1E4B9E",
+        "#4E86F0",
+        "#F2B33D",
+        "#F6F8FC"
+      ]
+    },
+    "mood_en": "Precise, confident and corporate - cobalt with light grey and an amber accent",
+    "use_en": "Financial reports, consulting, corporate, technical proposals"
+  },
+  "mono-amber": {
+    "name_en": "Mono & Amber",
+    "name_fa": "مونوکروم و کهربا",
+    "mood_fa": "مینیمال، تیز و مطبوعاتی؛ سیاه و سفید با کهربایی به‌عنوان تنها لهجه",
+    "use_fa": "پورتفولیو، طراحی، معماری، عکاسی، ارائه مینیمال",
+    "tags_fa": [
+      "مینیمال",
+      "کنتراست‌بالا",
+      "ادیتوریال"
+    ],
+    "art": "mesh",
+    "dark_slides": false,
+    "colors": {
+      "bg": "#F7F6F2",
+      "bg_alt": "#ECEAE2",
+      "surface": "#FFFFFF",
+      "ink": "#141414",
+      "muted": "#5E5E5A",
+      "line": "#E2E0D8",
+      "primary": "#141414",
+      "primary_ink": "#FFFFFF",
+      "primary_tint": "#ECEAE2",
+      "secondary": "#F2A900",
+      "secondary_ink": "#17130A",
+      "accent": "#E2543C",
+      "hero_bg": "#101010",
+      "hero_bg2": "#2B2B28",
+      "hero_ink": "#FAF8F2",
+      "hero_muted": "#BDBAB0",
+      "art_colors": [
+        "#101010",
+        "#2B2B28",
+        "#F2A900",
+        "#E2543C",
+        "#FAF8F2"
+      ]
+    },
+    "mood_en": "Minimal, sharp and editorial - black and white with amber as the only accent",
+    "use_en": "Portfolios, design, architecture, photography, minimal decks"
+  },
+  "emerald-night": {
+    "name_en": "Emerald Night",
+    "name_fa": "زمردی شبانه",
+    "mood_fa": "تیره، آرام و گران‌قیمت؛ سبز زمردی با شامپاینی و خاکی روشن",
+    "use_fa": "سرمایه‌گذاری، مالی، پایداری، برند پریمیوم",
+    "tags_fa": [
+      "تیره",
+      "پریمیوم",
+      "آرام"
+    ],
+    "art": "mesh",
+    "dark_slides": true,
+    "colors": {
+      "bg": "#0C1C18",
+      "bg_alt": "#081410",
+      "surface": "#122B24",
+      "ink": "#F1F5EE",
+      "muted": "#9DB2A6",
+      "line": "#1F3D33",
+      "primary": "#46B58F",
+      "primary_ink": "#062018",
+      "primary_tint": "#16382E",
+      "secondary": "#E7C27A",
+      "secondary_ink": "#22190A",
+      "accent": "#E07A5F",
+      "hero_bg": "#07130F",
+      "hero_bg2": "#12463A",
+      "hero_ink": "#F3F6EF",
+      "hero_muted": "#B8CCC1",
+      "art_colors": [
+        "#07130F",
+        "#0E4A3C",
+        "#46B58F",
+        "#E7C27A",
+        "#E07A5F"
+      ]
+    },
+    "mood_en": "Dark, calm and premium - emerald green with champagne and light sand",
+    "use_en": "Investing, finance, sustainability, premium brands"
+  }
+}
