@@ -31,7 +31,7 @@ def build_from_spec(spec: dict, out_path: str | Path, base_dir: str | Path | Non
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Build an animated, editable PPTX from JSON.")
-    ap.add_argument("spec", help="path to deck spec JSON (UTF-8)")
+    ap.add_argument("spec", nargs="?", help="path to deck spec JSON (UTF-8)")
     ap.add_argument("-o", "--out", help="output .pptx path (default: next to spec, <name>.pptx)")
     ap.add_argument("--theme", help="override theme key (see assets/themes.json)")
     ap.add_argument("--language", help="override language code (fa, en, ...)")
@@ -43,6 +43,8 @@ def main() -> int:
         for k, t in THEMES.items():
             print(f"{k:16s} {t['name_en']:18s} {t.get('name_fa', '')}")
         return 0
+    if not args.spec:
+        ap.error("the following arguments are required: spec")
     spec_path = Path(args.spec)
     spec = json.loads(spec_path.read_text(encoding="utf8"))
     meta = spec.setdefault("meta", {})
