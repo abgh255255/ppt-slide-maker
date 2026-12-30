@@ -5,12 +5,16 @@ automated checks catch broken XML, only your eyes catch a wrapped title.
 
 ## Automated signals (first, always)
 
-`render_qa.py` writes `out/deck_qa/inspect_summary.txt` (from real PowerPoint COM) and
-`deck.report.json` (from the builder). Check:
+`validate_pptx.py` (also run by `build_deck.py --validate` and by `render_qa.py`) writes
+the static findings, `render_qa.py` writes `out/deck_qa/inspect_summary.txt` (from real
+PowerPoint COM) and `deck.report.json` (from the builder). Check:
 
 | Check | Expected |
 |---|---|
 | `slides=` in build output | matches the spec length |
+| `validate: errors=` / `static validation: errors=` | `0` — broken package/XML, fix before anything else |
+| `warnings=` | read every one (`overflow`, `overlap`, `typography`, `content`); fix, do not ship unexplained |
+| `notes=` | advisories: small type 8.5-9.5 pt, pictures without alt text, layered text boxes (check only dense slides) |
 | `morph_transitions` / `morph slides` | `N-1` (slide 1 Fade, 2..N Morph 3954) when `morph` is on |
 | `animated_slides` / `animated slides` | `N` when `motion` is on; 0 when `--no-motion` |
 | per slide `effects=` | `> 0` for animated slides; hero slides 4-9, dense slides up to ~10 |
@@ -20,6 +24,31 @@ automated checks catch broken XML, only your eyes catch a wrapped title.
 
 If PowerPoint export fails, the build itself is fine — fix the file first, never skip
 the visual QA and deliver blind.
+
+### Static validation (`validate_pptx.py`) — what the areas mean
+
+| Area | Level | Meaning / fix |
+|---|---|---|
+| `zip`, `xml`, `package`, `content-types`, `relationships` | error | broken OOXML package: missing part content type, dangling relationship, wrong slide count, bad zip. Rebuild or repair the part; PowerPoint will refuse these files. |
+| `charts` | error / warn | missing plot area, series without `c:val`, uncached values, `c:dLblPos` inside a doughnut series or a hole outside 10-90 (PowerPoint refuses these). Use `deckkit.add_chart` or remove the offending XML. |
+| `geometry` | warn | zero-size shape or a shape past the slide edge (tolerance 0.02 in). Usually a layout math bug or an explicit `set-position`. |
+| `overflow` | warn | estimated text height (bundled font metrics, per-run sizes, 2% slack) exceeds the box by >4 pt, or an unbreakable word is wider than the box. Shorten copy, raise `h`, or change layout. |
+| `overlap` | note | two text-bearing boxes overlap >30% of the smaller one. Often intentional layering (a body box behind a source line); look at that slide full size — if text actually collides it is a `warn`-level layout bug in the render. |
+| `typography` | warn < 8.5 pt, note < 9.5 pt | fixed-point sizes only; tiny footers/page numbers at 8.5-9 pt are accepted, body text below 11 pt on a dense slide should be cut or moved to a roomier layout. |
+| `content` | warn | placeholder / filler words (`lorem`, `TODO`, `xxx`, `[insert`, `click to add`, «متن جایگزین» …) in slide text, tables or notes. |
+| `accessibility` | note | picture still carries only its file name as description. Add `alt`/`image_alt` in the spec, or `edit_deck.py set-alt`; mark decorative pictures with `""`. |
+
+`--strict` turns warnings into exit 1 (use in a loop); `--json report.json` saves every
+finding with slide number and shape name. `inspect_pptx.py deck.pptx --placeholders`
+does a second, independent placeholder sweep and `--titles` prints the ghost deck.
+
+### Theme contrast (`theme_audit.py`)
+
+Run after editing `assets/themes.json` (or when adding a theme). It checks the text /
+background pairs the layouts use against WCAG: 4.5:1 for text, 3:1 for the accent as a
+graphic (charts/swatches). `ok` = all pairs pass; `check` = a pair is 3-4.5:1 and only
+safe for large/bold text; `FAIL` = a pair is below 3:1. All 8 bundled themes currently
+pass; if a new theme fails, darken the foreground token until it passes.
 
 ## Visual checklist (read the contact sheet, then dense slides full size)
 
@@ -34,6 +63,16 @@ the visual QA and deliver blind.
 - [ ] All text uses Vazirmatn (Persian) / Poppins (Latin) — no visible fallback font
       (Calibri/Arial look) anywhere. Missing fonts = run `setup_fonts.py`.
 - [ ] No element touches or crosses the slide edge; nothing under the footer line.
+- [ ] Text stays readable on every surface: body on cards, labels on primary/secondary
+      fills, muted text on dark cards. Check contrast with `theme_audit.py` when a
+      theme/token changes (body pairs ≥ 4.5:1).
+- [ ] Content photos carry `image_alt`; generated art, backgrounds and icons stay
+      decorative (no redundant alt text). `validate_pptx.py` should show 0 pictures
+      without alt text other than deliberate decorative art.
+- [ ] Leftover placeholder words: `validate_pptx.py` content warnings = 0 and
+      `inspect_pptx.py --placeholders` reports none.
+- [ ] Ghost deck: `inspect_pptx.py --titles` reads as a coherent one-line-per-slide
+      argument; no two consecutive slides say the same thing.
 
 ### Text & overflow
 - [ ] Every title is one line (or an intentional `\n`). A title that wrapped
@@ -103,6 +142,11 @@ culprit. Known causes and fixes seen in this toolkit:
 | `<p159:morph>` without `mc:Fallback` fade | `motion.add_transition` always writes the AlternateContent wrapper with a Fade fallback. |
 | Duplicate `p:cTn/@id` or `spTgt` pointing at a non-existent shape id | ids come from a per-slide counter; don't hand-edit timing XML without checking. |
 | Font/shape with invalid attribute | bisect by slide/XML; rebuild incrementally. |
+| Edited file via `edit_deck.py`: broken paragraph XML (`a:pPr` twice, `a:rPr` after `a:t`) or duplicate slide body ids | use the tool, not hand-patched XML; if you hand-edit, keep schema order (`pPr, r, br, fld, endParaRPr`). `set-text` keeps the first `pPr` and copies it only to new paragraphs. `clone` remaps image/chart relationships. |
+| Deck built with `--base` shows unexpected master graphics or missing template colours | the template's master/layouts/theme parts are kept, its slides dropped; slide-maker's theme tokens still colour text/shapes and the canvas is forced to 16:9. Check one rendered slide; a mismatched template is better rebuilt as a spec theme. |
+
+`validate_pptx.py` catches most package-level causes (`relationships`, `content-types`,
+`charts`, `zip`) before PowerPoint sees the file; run it first when export fails.
 
 Diagnostic snippet (run one slide at a time):
 

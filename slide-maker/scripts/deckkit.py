@@ -165,6 +165,8 @@ class Visual:
     path: Path
     is_art: bool = False
     credit: str = ""
+    # None = no alt text was supplied (validate_pptx flags it); "" = decorative
+    alt: str | None = None
 
     def flipped(self) -> "Visual":
         return self
@@ -218,9 +220,40 @@ def _strip_style(shape):
         shape._element.remove(st)
 
 
+# --------------------------------------------------------------------------- base template
+def _load_base_presentation(base: str | Path):
+    """Open a .pptx or .potx template so the built deck inherits its master,
+    layouts, theme fonts/colours and master decorations (logo, footer shapes)."""
+    p = Path(base)
+    if not p.exists():
+        raise FileNotFoundError(f"base template not found: {p}")
+    if p.suffix.lower() == ".potx":
+        import tempfile
+        import zipfile
+        # python-pptx refuses the .potx content type; rewrite it to .pptx in a temp copy
+        tmp = Path(tempfile.mkdtemp(prefix="slide-maker-")) / (p.stem + ".pptx")
+        with zipfile.ZipFile(p) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+            for item in zin.infolist():
+                data = zin.read(item.filename)
+                if item.filename == "[Content_Types].xml":
+                    data = data.replace(b"presentationml.template.main+xml", b"presentationml.presentation.main+xml")
+                zout.writestr(item, data)
+        return Presentation(str(tmp))
+    return Presentation(str(p))
+
+
+def _pick_blank_layout(prs):
+    layouts = list(prs.slide_layouts)
+    for lay in layouts:
+        if (lay.name or "").strip().lower() in ("blank", "empty", "خالی"):
+            return lay
+    return min(layouts, key=lambda l: len(l.placeholders))
+
+
 # --------------------------------------------------------------------------- Deck
 class Deck:
-    def __init__(self, spec: dict, base_dir: str | Path | None = None, motion_on: bool = True):
+    def __init__(self, spec: dict, base_dir: str | Path | None = None, motion_on: bool = True,
+                 base: str | Path | None = None):
         self.spec = spec
         meta = spec.get("meta", spec) or {}
         self.base_dir = Path(base_dir or ".")
@@ -245,9 +278,23 @@ class Deck:
         self.cur_spec: dict = {}
         self.visual_seed = 0
 
-        self.prs = Presentation()
+        self.base = str(Path(base).resolve()) if base else None
+        self.prs = _load_base_presentation(base) if base else Presentation()
+        if base:
+            # a template is a starting point, not extra content: drop its slides but keep master/layouts/theme
+            sld_ids = self.prs.slides._sldIdLst
+            if sld_ids is not None:
+                for sld_id in list(sld_ids):
+                    rId = sld_id.get(qn("r:id"))
+                    sld_ids.remove(sld_id)
+                    try:
+                        self.prs.part.drop_rel(rId)
+                    except Exception:
+                        pass
+        # layouts are authored for 16:9 13.333 x 7.5 in; force the canvas so geometry stays valid on any base
         self.prs.slide_width = Inches(W)
         self.prs.slide_height = Inches(H)
+        self.blank_layout = _pick_blank_layout(self.prs)
         m = self.spec.get("meta", self.spec) or {}
         self.prs.core_properties.title = str(m.get("title") or spec.get("title") or "Presentation")
         self.prs.core_properties.author = str(m.get("author") or self.brand.get("name") or "slide-maker")
@@ -487,11 +534,16 @@ class Deck:
     # -------------------------------------------------------------- pictures
     def add_picture(self, shapes, path, x: float, y: float, w: float, h: float, *, name: str | None = None,
                     focus: tuple[float, float] = (0.5, 0.5), radius: float = 0.0, geom: str = "rect",
-                    flip_h: bool = False, flip_v: bool = False, shadow: dict | None = None):
+                    flip_h: bool = False, flip_v: bool = False, shadow: dict | None = None,
+                    alt: str | None = None):
+        """Place a picture. ``alt`` sets the accessibility description; pass the
+        empty string for purely decorative art (screen readers skip it)."""
         path = Path(path)
         pic = shapes.add_picture(str(path), Inches(x), Inches(y), Inches(w), Inches(h))
         if name:
             pic.name = name
+        if alt is not None:
+            pic._element.nvPicPr.cNvPr.set("descr", str(alt))
         try:
             with Image.open(path) as im:
                 iw, ih = im.size
@@ -531,21 +583,25 @@ class Deck:
 
     def icon(self, shapes, name: str, x: float, y: float, size: float, color: str):
         path = icons.get_icon(name, color, 256)
-        return shapes.add_picture(str(path), Inches(x), Inches(y), Inches(size), Inches(size))
+        pic = shapes.add_picture(str(path), Inches(x), Inches(y), Inches(size), Inches(size))
+        pic._element.nvPicPr.cNvPr.set("descr", "")
+        return pic
 
     # -------------------------------------------------------------- visuals
-    def resolve_visual(self, image_spec, w: float, h: float, *, prefer_photo: bool = True, role: str = "visual") -> Visual:
+    def resolve_visual(self, image_spec, w: float, h: float, *, prefer_photo: bool = True, role: str = "visual",
+                       alt: str | None = None) -> Visual:
         spec = image_spec
         if isinstance(spec, str):
             p = Path(spec)
             spec = {"path": spec} if p.exists() else {"query": spec}
         spec = dict(spec or {})
+        alt_text = spec["alt"] if "alt" in spec else alt
         if spec.get("path"):
             p = Path(spec["path"])
             if not p.is_absolute():
                 p = (self.base_dir / p).resolve()
             if p.exists():
-                return Visual(p, False, "")
+                return Visual(p, False, "", alt_text)
         if spec.get("query") and prefer_photo:
             cache_key = spec.get("cache_key")
             try:
@@ -557,7 +613,7 @@ class Deck:
                 credit = photo.credit_line()
                 if credit and credit not in self.credits:
                     self.credits.append(credit)
-                return Visual(Path(photo.path), False, credit)
+                return Visual(Path(photo.path), False, credit, alt_text)
         style = spec.get("art") or self.theme.get("art", "mesh")
         colors = spec.get("colors") or self.c["art_colors"]
         seed = int(spec.get("seed", 1 + self.visual_seed))
@@ -569,13 +625,15 @@ class Deck:
             ph = 1400
             pw = int(max(640, min(1400, round(1400 * w / h))))
         path = art.generate(style, colors, w=pw, h=ph, seed=seed)
-        return Visual(path, True, "")
+        # generated art is decoration unless the author described it
+        return Visual(path, True, "", "" if alt_text is None else alt_text)
 
     def background(self, slide, image_spec=None, *, flip: bool | None = None, name: str = "bg") -> Visual:
         vis = self.resolve_visual(image_spec, W, H)
         if flip is None:
             flip = self.rtl and vis.is_art
-        self.add_picture(slide.shapes, vis.path, 0, 0, W, H, name=name, flip_h=flip)
+        # full-bleed backgrounds are decorative (the content sits on top of them)
+        self.add_picture(slide.shapes, vis.path, 0, 0, W, H, name=name, flip_h=flip, alt="")
         return vis
 
     def scrim(self, slide, x: float, y: float, w: float, h: float, color: str, angle: float = 0,
@@ -938,7 +996,7 @@ class Deck:
             fn = LAYOUTS.get(layout)
             if fn is None:
                 raise ValueError(f"Unknown layout '{layout}' on slide {i + 1}")
-            slide = self.prs.slides.add_slide(self.prs.slide_layouts[6])
+            slide = self.prs.slides.add_slide(self.blank_layout)
             hero = bool(spec.get("hero", layout in HERO_LAYOUTS))
             bg = self.c["hero_bg"] if hero else (self.c.get("bg_alt") if spec.get("bg_alt") else self.c["bg"])
             slide.background.fill.solid()
@@ -980,6 +1038,7 @@ class Deck:
             "morph_transitions": sum(1 for s in self.report if s["is_morph"]),
             "animated_slides": sum(1 for s in self.report if s["has_timing"]),
             "credits": self.credits,
+            "base": self.base,
         }
         (out_path.with_suffix(".report.json")).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf8")
         return report

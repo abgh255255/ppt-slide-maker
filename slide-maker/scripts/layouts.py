@@ -139,8 +139,8 @@ def lay_agenda(d, slide, s, idx, total, hero):
         vy = top
         vh = bottom - top
         vis_spec = _visual_spec(s) or {"art": d.theme.get("art", "mesh"), "seed": s.get("seed", 4)}
-        vis = d.resolve_visual(vis_spec, vw, vh)
-        d.add_picture(slide.shapes, vis.path, vx, vy, vw, vh, radius=0.24, flip_h=(d.rtl and vis.is_art and not s.get("image")), shadow=_shadow(d))
+        vis = d.resolve_visual(vis_spec, vw, vh, alt=s.get("image_alt"))
+        d.add_picture(slide.shapes, vis.path, vx, vy, vw, vh, radius=0.24, flip_h=(d.rtl and vis.is_art and not s.get("image")), shadow=_shadow(d), alt=vis.alt)
         d.scrim(slide, vx, vy + vh - 1.6, vw, 1.6, c["hero_bg"], 90, [(0, c["hero_bg"], 0), (100, c["hero_bg"], 78)], name="visual-scrim")
         cap = str(s.get("visual_caption") or s.get("eyebrow") or d.brand.get("name") or "")
         if cap:
@@ -249,8 +249,8 @@ def lay_statement(d, slide, s, idx, total, hero):
         vw = float(s.get("visual_width", 4.15))
         vx = d.x_end(vw)
         vy, vh = 0.78, bottom - 0.78 + 0.05
-        vis = d.resolve_visual(vspec, vw, vh)
-        d.add_picture(slide.shapes, vis.path, vx, vy, vw, vh, radius=0.24, flip_h=(d.rtl and vis.is_art and not s.get("image")), shadow=_shadow(d))
+        vis = d.resolve_visual(vspec, vw, vh, alt=s.get("image_alt"))
+        d.add_picture(slide.shapes, vis.path, vx, vy, vw, vh, radius=0.24, flip_h=(d.rtl and vis.is_art and not s.get("image")), shadow=_shadow(d), alt=vis.alt)
         tw = CW - vw - 0.7
         tx = d.x_start(tw)
     else:
@@ -536,8 +536,8 @@ def lay_split(d, slide, s, idx, total, hero):
     vx = d.x_end(vw) if media_side == "end" else d.x_start(vw)
     vy, vh = 0.78, 6.0
     vis_spec = _visual_spec(s) or {"art": d.theme.get("art", "mesh"), "seed": s.get("seed", 2)}
-    vis = d.resolve_visual(vis_spec, vw, vh)
-    pic = d.add_picture(slide.shapes, vis.path, vx, vy, vw, vh, radius=0.26, flip_h=(d.rtl and vis.is_art and not s.get("image")), shadow=_shadow(d))
+    vis = d.resolve_visual(vis_spec, vw, vh, alt=s.get("image_alt"))
+    pic = d.add_picture(slide.shapes, vis.path, vx, vy, vw, vh, radius=0.26, flip_h=(d.rtl and vis.is_art and not s.get("image")), shadow=_shadow(d), alt=vis.alt)
     d.a(pic, "fade", 40, 620)
 
     tw = CW - vw - 0.62
@@ -781,8 +781,9 @@ def lay_team(d, slide, s, idx, total, hero):
         ay = y + max(0.36, (ch - block_h) / 2)
         photo = it.get("photo") or it.get("image")
         if photo:
-            vis = d.resolve_visual(photo if isinstance(photo, dict) else {"query": str(photo), "orientation": "square"}, av, av)
-            d.add_picture(gs, vis.path, ax, ay, av, av, geom="circle", focus=(0.5, 0.4), flip_h=False)
+            vis = d.resolve_visual(photo if isinstance(photo, dict) else {"query": str(photo), "orientation": "square"}, av, av,
+                                   alt=it.get("image_alt"))
+            d.add_picture(gs, vis.path, ax, ay, av, av, geom="circle", focus=(0.5, 0.4), flip_h=False, alt=vis.alt)
         else:
             d.add_shape(gs, "circle", ax, ay, av, av, fill=c["primary_tint"] if not d.dark else c["primary_tint"], line=c["primary"], line_w=1.25)
             d.add_text(gs, ax, ay, av, av, [{"text": str(it.get("initials") or _initials(it.get("name", ""))), "size": 30, "weight": "bold", "color": c["primary"], "align": "center", "line": 1.0}], anchor="middle", fit=False)

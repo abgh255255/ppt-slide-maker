@@ -40,7 +40,19 @@ stretched).
 
 Extra keys: `orientation` (`landscape` default, `square`, `portrait`), `min_width`
 (default 900), `flip` (mirror), `colors` (ramp override for generated art, list of hex),
-`art_credit` (string to echo in the report).
+`alt` (accessibility description, also accepted as slide-level `image_alt` or team-item
+`image_alt`), `art_credit` (string to echo in the report).
+
+### Alt text (accessibility)
+
+- Content visuals — a user `path` image or a sourced photo — should be described. Set
+  `"image": {"path": "…", "alt": "…"}` or `"image_alt": "…"` on the slide. Without one,
+  the picture keeps python-pptx's default (the file name), and `validate_pptx.py` lists
+  it under `accessibility` notes and counts it in `pictures without alt text`.
+- Generated procedural art without an explicit `alt` is marked decorative (`descr=""`),
+  as are full-bleed backgrounds, scrims and icons — screen readers skip them.
+- `edit_deck.py set-alt --slide N --shape K --alt "…"` fixes an existing file; pass an
+  empty string to mark a picture decorative.
 
 ## Photo search providers (`scripts/images.py`)
 

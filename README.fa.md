@@ -18,6 +18,9 @@
 - **تصویر برای هر اسلاید.** تصاویر خود کاربر، عکس‌های با مجوز آزاد (Unsplash / Openverse / Wikimedia)، آثار گرافیکی تولیدی و قطعی (۶ سبک، از جمله هندسهٔ گره‌چینی ایرانی) و ۱۵۶ آیکون Lucide.
 - **فارسی و راست‌به‌چپ درجه‌یک است**، نه نسخهٔ آینه‌شدهٔ قالب‌های غربی: شبکه‌بندی RTL، پاراگراف‌های راست‌چین، ارقام فارسی، تایپوگرافی با نیم‌فاصلهٔ درست، ترتیب معکوس دسته‌های نمودار و ستون‌های جدول، و فونت وزیرمتن همراه بسته.
 - **بازبینی با پاورپوینت واقعی.** اسکریپت رندر فایل را از طریق COM در پاورپوینت باز می‌کند، PDF می‌گیرد، انتقال‌ها و تعداد انیمیشن‌ها را بررسی می‌کند، اسلایدها را تصویر می‌کند و یک برگهٔ تماس (contact sheet) برای بازبینی چشمی می‌سازد.
+- **بازبینی ایستا بدون پاورپوینت.** `validate_pptx.py` بستهٔ OOXML (zip، XML، ارتباط‌ها، انواع محتوا، فهرست اسلایدها، XML نمودارها) را بررسی می‌کند و شکل‌های بیرون‌زده از اسلاید، سرریز تقریبی متن با معیار فونت‌های وزیرمتن/Poppins، هم‌پوشانی کادرهای متن، فونت زیر ۸٫۵، نبود متن جایگزین تصویر و متن‌های نمونه را گزارش می‌دهد. کد خروجی ۰/۱ برای استفاده در حلقهٔ اصلاح؛ `render_qa.py` خودش آن را اجرا می‌کند.
+- **خواندن و ویرایش ارائه‌های موجود.** `inspect_pptx.py` متن، جدول‌ها، داده‌های نمودار و یادداشت‌ها را به Markdown می‌ریزد و «ارائهٔ شبح» (`--titles`)، آمار و متن‌های نمونه را نشان می‌دهد. `edit_deck.py` بدون ساخت دوباره ویرایش می‌کند: متن، یادداشت، رنگ، جای شکل، متن جایگزین، تکثیر، جابه‌جایی، پنهان/نمایان و حذف اسلاید (با پشتیبان `.bak` و تکثیر امن که انیمیشن Morph را نگه می‌دارد).
+- **قالب، دسترس‌پذیری، کنتراست.** `build_deck.py --base template.pptx` (یا `.potx`) مستر، چیدمان‌ها و تم قالب را به ارث می‌برد؛ تصاویر محتوایی `image_alt` می‌پذیرند و هنر تولیدی، پس‌زمینه و آیکون‌ها خودکار تزئینی علامت می‌خورند؛ `theme_audit.py` کنتراست جفت‌رنگ‌های تم‌ها را بر پایهٔ WCAG می‌سنجد.
 
 ## ساختار مخزن
 
@@ -91,14 +94,42 @@ cd slide-maker
 # ۱. انتخاب سبک: سه جهت برای جلد با عنوان واقعی کاربر
 python scripts/propose_styles.py --brief examples/proposals/brief.json --out-dir out/proposals
 
-# ۲. ساخت ارائهٔ انتخاب‌شده
-python scripts/build_deck.py examples/strategy-fa/deck.json -o out/strategy-fa.pptx --theme saffron-teal
+# ۲. ساخت ارائهٔ انتخاب‌شده (بررسی‌های ایستا بلافاصله بعد از ساخت اجرا می‌شوند)
+python scripts/build_deck.py examples/strategy-fa/deck.json -o out/strategy-fa.pptx --theme saffron-teal --validate
 
 # ۳. رندر با پاورپوینت واقعی، بررسی و گرفتن برگهٔ تماس
 python scripts/render_qa.py out/strategy-fa.pptx --dpi 110 --cols 4 --thumb-width 560
+
+# ۴. خواندن دوبارهٔ ارائه (ارائهٔ شبح / Markdown / آمار) یا بازبینی بدون پاورپوینت
+python scripts/inspect_pptx.py out/strategy-fa.pptx --titles
+python scripts/validate_pptx.py out/strategy-fa.pptx --json out/strategy-fa.validation.json
 ```
 
-اسکریپت `render_qa.py` پوشهٔ `out/strategy-fa_qa/` را با این‌ها می‌سازد: فایل PDF، تصویر تک‌تک اسلایدها، `contact_sheet.png`، `inspect.json` و `inspect_summary.txt`. برای ارائهٔ نمونه، گزارش ساخت این اعداد را نشان می‌دهد: `slides=16`، `morph_transitions=15`، `animated_slides=16`؛ و بازبینی پاورپوینت روی اسلاید اول `Fade (3849)` و روی اسلایدهای ۲ تا ۱۶ `Morph (3954)` را ثبت می‌کند.
+اسکریپت `render_qa.py` پوشهٔ `out/strategy-fa_qa/` را با این‌ها می‌سازد: فایل PDF، تصویر تک‌تک اسلایدها، `contact_sheet.png`، `inspect.json`، `inspect_summary.txt` و `static_validation.json`. برای ارائهٔ نمونه، گزارش ساخت این اعداد را نشان می‌دهد: `slides=16`، `morph_transitions=15`، `animated_slides=16`؛ و بازبینی پاورپوینت روی اسلاید اول `Fade (3849)` و روی اسلایدهای ۲ تا ۱۶ `Morph (3954)` را ثبت می‌کند.
+
+## قالب، اعتبارسنجی و ویرایش پس از ساخت
+
+```bash
+# به ارث بردن مستر، چیدمان‌ها و تم قالب سازمانی (.pptx یا .potx؛ اسلایدهای قالب حذف و بوم ۱۶:۹ می‌شود)
+python scripts/build_deck.py deck.json -o out/branded.pptx --base template.potx --validate
+
+# بازبینی ارائهٔ موجود و ویرایش موضعی بدون ساخت دوباره (در ویرایش درجا فایل .bak نوشته می‌شود)
+python scripts/edit_deck.py deck.pptx list
+python scripts/edit_deck.py deck.pptx show --slide 5
+python scripts/edit_deck.py deck.pptx set-text --slide 5 --name Title --text "عنوان تازه"
+python scripts/edit_deck.py deck.pptx set-notes --slide 5 --text "یادداشت ارائه‌دهنده…"
+python scripts/edit_deck.py deck.pptx set-alt --slide 5 --shape 8 --alt "عکس تیم در کارگاه"
+python scripts/edit_deck.py deck.pptx clone --slide 5 --after 5 -o out/deck_v2.pptx
+python scripts/edit_deck.py deck.pptx move --slide 30 --to 6
+python scripts/edit_deck.py deck.pptx hide --slide 9          # برای بازگرداندن: unhide
+python scripts/edit_deck.py deck.pptx delete --slide 9
+python scripts/validate_pptx.py deck.pptx                     # همیشه بعد از ویرایش
+
+# بررسی کنتراست WCAG همهٔ تم‌های همراه (متن ۴٫۵:۱، لهجهٔ گرافیکی ۳:۱)
+python scripts/theme_audit.py --quiet
+```
+
+`validate_pptx.py` سه سطح گزارش می‌دهد: `errors` (بسته/XML/تعریف نمودار خراب — پاورپوینت فایل را باز نمی‌کند)، `warnings` (سرریز تقریبی، هم‌پوشانی کادرهای متن، فونت زیر ۸٫۵ و متن نمونه) و `notes` (متن ۸٫۵ تا ۹٫۵، تصویر بدون متن جایگزین). با `--strict` هشدارها هم باعث خطا می‌شوند. جزئیات بیشتر: [`slide-maker/references/qa-checklist.md`](slide-maker/references/qa-checklist.md).
 
 ## روند کار
 
@@ -106,9 +137,9 @@ python scripts/render_qa.py out/strategy-fa.pptx --dpi 110 --cols 4 --thumb-widt
 
 ۲. **پیشنهاد ۳ سبک (دروازهٔ انتخاب):** اجرای `propose_styles.py` با عنوان، زیرعنوان و نوع ارائه → خروجی `style_proposals.png`، `style_proposals.pptx` و `proposals.json`. کاربر یک جهت را انتخاب می‌کند یا ترکیب می‌خواهد («پالت گزینهٔ ۱، هیروی تیرهٔ گزینهٔ ۲»).
 
-۳. **نوشتن `deck.json`:** مطابق `references/spec-schema.md` و بودجه‌های متن؛ سپس ساخت با `build_deck.py`.
+۳. **نوشتن `deck.json`:** مطابق `references/spec-schema.md` و بودجه‌های متن؛ سپس ساخت با `build_deck.py --validate`.
 
-۴. **رندر و بازبینی:** اجرای `render_qa.py`، خواندن برگهٔ تماس و اسلایدهای متراکم در اندازهٔ کامل، رفع سرریز و هم‌پوشانی و مشکلات ترتیب، رندر دوباره و سپس تحویل `.pptx`، برگهٔ تماس و خلاصه‌ای کوتاه همراه با اعتبار تصاویر و نکات ویرایش.
+۴. **رندر و بازبینی:** رفع یافته‌های `validate_pptx.py`، خواندن ارائهٔ شبح (`inspect_pptx.py --titles`)، اجرای `render_qa.py`، خواندن برگهٔ تماس و اسلایدهای متراکم در اندازهٔ کامل، رفع سرریز و هم‌پوشانی و مشکلات ترتیب، رندر دوباره و سپس تحویل `.pptx`، برگهٔ تماس و خلاصه‌ای کوتاه همراه با اعتبار تصاویر و نکات ویرایش.
 
 دستورهای کامل عامل در [`slide-maker/SKILL.md`](slide-maker/SKILL.md) و راهنمای تفصیلی در [`slide-maker/references/`](slide-maker/references/) است.
 
@@ -163,7 +194,7 @@ python scripts/render_qa.py out/strategy-fa.pptx --dpi 110 --cols 4 --thumb-widt
 
 هر اسلاید تصویر خود را با `image`، `art` و `seed` تعیین می‌کند:
 
-- **تصاویر خود کاربر** — `"image": {"path": "assets/photo.jpg"}` (نسبت به فایل مشخصات)؛ همیشه در اولویت، بدون شبکه.
+- **تصاویر خود کاربر** — `"image": {"path": "assets/photo.jpg", "alt": "تیم در حال بررسی نمونهٔ اولیه"}` (نسبت به فایل مشخصات)؛ همیشه در اولویت، بدون شبکه. برای دسترس‌پذیری، `alt` / `image_alt` را روی عکس‌های محتوایی بگذارید؛ هنر تولیدی، پس‌زمینه‌ها و آیکون‌ها خودکار تزئینی علامت می‌خورند.
 - **عکس‌های دارای مجوز** — `"image": {"query": "modern office finance", "cache_key": "pitch-office", "art": "grid"}` اول Unsplash (اگر `UNSPLASH_ACCESS_KEY` تنظیم شده باشد)، بعد Openverse (بدون کلید؛ فقط CC0/PDM/CC-BY/CC-BY-SA؛ سهمیهٔ ناشناس حدود ۱۰ جستجو در روز) و بعد Wikimedia Commons را امتحان می‌کند. عکس‌ها در `assets/_cache/photos/` ذخیره می‌شوند و اعتبار آن‌ها در `deck.report.json` و یادداشت‌های آخرین اسلاید نوشته می‌شود. اگر جستجو شکست بخورد یا سهمیه تمام شود، سازنده بی‌صدا هنر تولیدی می‌سازد — ساخت هرگز به‌خاطر تصویر از کار نمی‌افتد.
 - **هنر گرافیکی تولیدی** — ۶ سبک قطعی (`mesh`، `girih`، `rings`، `waves`، `blocks`، `grid`) با بذر مشخص برای هر اسلاید و رنگ‌های پالت هنری تم.
 - **آیکون‌ها** — ۱۵۶ آیکون SVG از Lucide که با رنگ‌های تم رنگ‌آمیزی می‌شوند.
@@ -189,8 +220,12 @@ python scripts/render_qa.py out/strategy-fa.pptx --dpi 110 --cols 4 --thumb-widt
 |---|---|---|
 | `scripts/setup_fonts.py` | نصب وزیرمتن و Poppins همراه بسته برای کاربر جاری | — |
 | `scripts/propose_styles.py` | ساخت ۳ جهت سبک + برگهٔ مقایسه | `--brief`، `--title`، `--subtitle`، `--kind`، `--themes a,b,c`، `--out-dir`، `--no-render`، `--list-kinds` |
-| `scripts/build_deck.py` | ساخت `.pptx` و `.report.json` از روی مشخصات | `spec`، `-o out.pptx`، `--theme`، `--language`، `--no-motion`، `--no-morph`، `--list-themes` |
-| `scripts/render_qa.py` | پاورپوینت ← PDF ← تصاویر + برگهٔ تماس + JSON بازبینی | `pptx`، `--out-dir`، `--dpi`، `--cols`، `--thumb-width` |
+| `scripts/build_deck.py` | ساخت `.pptx` و `.report.json` از روی مشخصات | `spec`، `-o out.pptx`، `--theme`، `--language`، `--no-motion`، `--no-morph`، `--base template.pptx`، `--validate`، `--list-themes` |
+| `scripts/render_qa.py` | پاورپوینت ← PDF ← تصاویر + برگهٔ تماس + JSON بازبینی (+ بررسی ایستا) | `pptx`، `--out-dir`، `--dpi`، `--cols`، `--thumb-width`، `--no-static-check` |
+| `scripts/validate_pptx.py` | بررسی ایستای OOXML + هندسه/سرریز/دسترس‌پذیری، بدون پاورپوینت | `pptx`، `--json report.json`، `--strict`، `--quiet`، `--max-list N` |
+| `scripts/inspect_pptx.py` | خواندن ارائه: Markdown، ارائهٔ شبح، آمار، متن‌های نمونه، JSON | `pptx`، `--titles`، `--stats`، `--placeholders`، `--json [file]`، `--no-notes`، `--out file` |
+| `scripts/edit_deck.py` | ویرایش ارائهٔ موجود بدون ساخت دوباره | `list`، `show --slide N`، `set-text`، `set-notes`، `set-fill`، `set-position`، `set-alt`، `clone`، `delete`، `move`، `hide`، `unhide`؛ `-o out.pptx`، `--no-backup` |
+| `scripts/theme_audit.py` | بررسی کنتراست WCAG تم‌های همراه | `--theme key`، `--json file`، `--quiet`، `--strict` |
 
 اسکریپت `export_pptx.ps1` را `render_qa.py` و `propose_styles.py` صدا می‌زنند و نیازی به اجرای مستقیم آن نیست.
 
@@ -202,10 +237,13 @@ python scripts/render_qa.py out/strategy-fa.pptx --dpi 110 --cols 4 --thumb-widt
 - **جستجوی عکس تلاش‌به‌مقدور است** و سهمیه دارد (Openverse ناشناس)؛ هنر تولیدی همیشه جایگزین در دسترس است.
 - **۱۵ چیدمان ثابت در ابعاد ۱۶:۹.** طراحی آزاد روی بوم، نسبت ۴:۳ یا تصویرسازی اختصاصی در سازنده نیست — بعد از تحویل در پاورپوینت ویرایش کنید.
 - **محدودیت طول متن واقعی است.** کارت‌ها و عنوان‌هایی که متن خیلی بیشتری لازم دارند باید به `split`، `table`، `statement` یا بولت‌های `chart` منتقل شوند، نه اینکه فونت زیر مقیاس طراحی کوچک شود.
+- **پشتیبانی از قالب فقط «به ارث بردن» است، نه تبدیل.** `--base` مستر/چیدمان‌ها/تم قالب را نگه می‌دارد و اسلایدهایش را حذف می‌کند؛ رنگ‌ها و فونت‌های تم‌های خود slide-maker همچنان متن و شکل‌ها را رنگ می‌کنند و بوم به ۱۶:۹ اجبار می‌شود.
+- **بررسی سرریز ایستا تقریبی است** (بر پایهٔ معیار فونت‌های همراه) — پیش‌غربال خوبی است، نه جایگزین دیدن رندر واقعی پاورپوینت.
+- **`edit_deck.py` متن، یادداشت، رنگ، جای شکل، متن جایگزین و ترتیب اسلایدها را ویرایش می‌کند**؛ نمودار/جدول تازه نمی‌سازد و گروه‌بندی‌ها را بازنمی‌چیند (برای آن از مشخصات و سازنده استفاده کنید).
 
 ## ارزیابی‌ها
 
-فایل [`slide-maker/evals/evals.json`](slide-maker/evals/evals.json) چهار سناریوی آزمون با انتظارات دارد: درخواست کسب‌وکار فارسی که باید از دروازهٔ انتخاب سبک بگذرد، پیچ استارتاپ انگلیسی که عامل خودش تم را انتخاب می‌کند، تبدیل گزارش پژوهشی به ارائهٔ کنفرانسی، و درخواست بازطراحی بصری همراه با انتقال نرم.
+فایل [`slide-maker/evals/evals.json`](slide-maker/evals/evals.json) پنج سناریوی آزمون با انتظارات دارد: درخواست کسب‌وکار فارسی که باید از دروازهٔ انتخاب سبک بگذرد، پیچ استارتاپ انگلیسی که عامل خودش تم را انتخاب می‌کند، تبدیل گزارش پژوهشی به ارائهٔ کنفرانسی، درخواست بازطراحی بصری همراه با انتقال نرم، و ویرایش درجای یک ارائهٔ موجود (تغییر عنوان، پنهان‌کردن، تکثیر و متن جایگزین) بدون ساخت دوباره.
 
 ## اعتبارها و مجوزها
 

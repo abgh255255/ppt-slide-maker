@@ -130,6 +130,29 @@ def summarize_inspection(info: dict | None) -> str:
     return "\n".join(lines)
 
 
+def static_validation(pptx: Path, out_dir: Path) -> str:
+    """Run validate_pptx (OOXML package + geometry/overflow checks) and save its JSON."""
+    try:
+        if str(HERE) not in sys.path:
+            sys.path.insert(0, str(HERE))
+        import validate_pptx
+        rep, counts = validate_pptx.validate(pptx)
+    except Exception as exc:  # never let QA rendering fail because of the linter
+        return f"Static validation unavailable: {exc}"
+    (out_dir / "static_validation.json").write_text(
+        json.dumps({"file": str(pptx.resolve()), "counts": counts, "findings": rep.items}, ensure_ascii=False, indent=2),
+        encoding="utf8")
+    lines = [f"Static validation: errors={len(rep.errors)} warnings={len(rep.warnings)} notes={len(rep.infos)}"]
+    for level, items in (("ERROR", rep.errors), ("WARN", rep.warnings)):
+        for it in items[:25]:
+            where = ", ".join(x for x in (f"slide {it['slide']}" if it.get("slide") else "",
+                                         repr(it["shape"]) if it.get("shape") else "") if x)
+            lines.append(f"  {level:<5} [{it['area']}]{' (' + where + ')' if where else ''} {it['message']}")
+        if len(items) > 25:
+            lines.append(f"  ... {len(items) - 25} more {level} findings (see static_validation.json)")
+    return "\n".join(lines)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Render PPTX with PowerPoint and build QA images.")
     ap.add_argument("pptx")
@@ -140,6 +163,7 @@ def main() -> int:
     ap.add_argument("--keep-pdf", action="store_true", default=True)
     ap.add_argument("--no-sheet", action="store_true")
     ap.add_argument("--no-inspect", action="store_true")
+    ap.add_argument("--no-static-check", action="store_true", help="skip validate_pptx (OOXML + geometry checks)")
     args = ap.parse_args()
     pptx = Path(args.pptx)
     if not pptx.exists():
@@ -159,12 +183,17 @@ def main() -> int:
         sheet = contact_sheet(pngs, out_dir / "contact_sheet.png", cols=args.cols, thumb_w=args.thumb_width)
     summary = summarize_inspection(info)
     print(summary)
+    static_txt = ""
+    if not args.no_static_check:
+        static_txt = static_validation(pptx, out_dir)
+        print(static_txt)
     print(f"PDF: {pdf}")
     print(f"PNGs: {len(pngs)} in {out_dir}")
     if sheet:
         print(f"Contact sheet: {sheet}")
     # persist a compact summary next to artifacts
-    (out_dir / "inspect_summary.txt").write_text(summary + "\n", encoding="utf8")
+    full = summary + ("\n\n" + static_txt if static_txt else "")
+    (out_dir / "inspect_summary.txt").write_text(full + "\n", encoding="utf8")
     return 0
 
 

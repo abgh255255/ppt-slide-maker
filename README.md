@@ -18,6 +18,9 @@ Not a template dump: every slide is real PowerPoint objects (text boxes, shapes,
 - **Visuals per slide.** The user's own images, CC-licensed photos (Unsplash / Openverse / Wikimedia), deterministic procedural artwork (6 styles including Persian *girih* geometry), and 156 Lucide icons.
 - **Persian / RTL is first-class**, not a mirrored afterthought: RTL grids, right-aligned Persian paragraphs, Persian digits, ZWNJ-safe typography, reversed chart categories and table columns, bundled Vazirmatn font.
 - **QA in real PowerPoint.** A render script opens the file through COM, exports a PDF, checks transitions and animation counts, rasterises slides and builds a contact sheet for visual review.
+- **Static QA without PowerPoint.** `validate_pptx.py` checks the OOXML package (zip, XML, relationships, content types, slide list, chart XML), flags shapes past the slide edge, estimates text overflow with the bundled Vazirmatn/Poppins metrics, catches overlapping text boxes, tiny type, missing picture alt text and leftover placeholder words. Exit codes 0/1 so it can gate a loop; `render_qa.py` runs it automatically.
+- **Read and edit existing decks.** `inspect_pptx.py` extracts text, tables, chart data and notes as Markdown, prints a ghost deck (`--titles`), stats and placeholders. `edit_deck.py` edits in place: text, notes, fill, position, alt text, clone, move, hide/unhide and delete slides (with `.bak` backup and relationship-safe cloning that keeps Morph timing).
+- **Templates, accessibility, contrast.** `build_deck.py --base template.pptx` (or `.potx`) inherits the template's master, layouts and theme; content images accept `image_alt` while generated art, backgrounds and icons are marked decorative automatically; `theme_audit.py` checks every theme pair against WCAG contrast.
 
 ## Repository layout
 
@@ -91,21 +94,49 @@ cd slide-maker
 # 1. style gate: three cover directions with the user's real title
 python scripts/propose_styles.py --brief examples/proposals/brief.json --out-dir out/proposals
 
-# 2. build the chosen deck
-python scripts/build_deck.py examples/strategy-fa/deck.json -o out/strategy-fa.pptx --theme saffron-teal
+# 2. build the chosen deck (static checks run right after the build)
+python scripts/build_deck.py examples/strategy-fa/deck.json -o out/strategy-fa.pptx --theme saffron-teal --validate
 
 # 3. render with real PowerPoint, inspect and get a contact sheet
 python scripts/render_qa.py out/strategy-fa.pptx --dpi 110 --cols 4 --thumb-width 560
+
+# 4. read a deck back (ghost deck / Markdown / stats) or audit it without PowerPoint
+python scripts/inspect_pptx.py out/strategy-fa.pptx --titles
+python scripts/validate_pptx.py out/strategy-fa.pptx --json out/strategy-fa.validation.json
 ```
 
-`render_qa.py` writes `out/strategy-fa_qa/` with the PDF, per-slide PNGs, `contact_sheet.png`, `inspect.json` and `inspect_summary.txt`. For the demo spec the build report says `slides=16`, `morph_transitions=15`, `animated_slides=16`; the PowerPoint inspection shows `Fade (3849)` on slide 1 and `Morph (3954)` on slides 2–16.
+`render_qa.py` writes `out/strategy-fa_qa/` with the PDF, per-slide PNGs, `contact_sheet.png`, `inspect.json`, `inspect_summary.txt` and `static_validation.json`. For the demo spec the build report says `slides=16`, `morph_transitions=15`, `animated_slides=16`; the PowerPoint inspection shows `Fade (3849)` on slide 1 and `Morph (3954)` on slides 2–16.
+
+## Templates, validation and post-build edits
+
+```bash
+# inherit a corporate template's master, layouts and theme (.pptx or .potx; its slides are dropped, canvas 16:9)
+python scripts/build_deck.py deck.json -o out/branded.pptx --base template.potx --validate
+
+# audit an existing deck and make surgical edits without rebuilding it (.bak written on in-place edits)
+python scripts/edit_deck.py deck.pptx list
+python scripts/edit_deck.py deck.pptx show --slide 5
+python scripts/edit_deck.py deck.pptx set-text --slide 5 --name Title --text "New title"
+python scripts/edit_deck.py deck.pptx set-notes --slide 5 --text "Speaker note…"
+python scripts/edit_deck.py deck.pptx set-alt --slide 5 --shape 8 --alt "Team photo in the workshop"
+python scripts/edit_deck.py deck.pptx clone --slide 5 --after 5 -o out/deck_v2.pptx
+python scripts/edit_deck.py deck.pptx move --slide 30 --to 6
+python scripts/edit_deck.py deck.pptx hide --slide 9          # unhide to restore
+python scripts/edit_deck.py deck.pptx delete --slide 9
+python scripts/validate_pptx.py deck.pptx                     # always after editing
+
+# WCAG contrast of all bundled themes (text 4.5:1, accent graphics 3:1)
+python scripts/theme_audit.py --quiet
+```
+
+`validate_pptx.py` reports three levels: `errors` (broken package/XML/chart definitions — PowerPoint will refuse the file), `warnings` (estimated overflow, overlapping text boxes, type under 8.5 pt, placeholder words) and `notes` (8.5–9.5 pt advisory text, pictures without alt text). `--strict` fails on warnings too. More detail: [`slide-maker/references/qa-checklist.md`](slide-maker/references/qa-checklist.md).
 
 ## How the workflow runs
 
 1. **Analyse** the user's content: goal, audience, language/direction, story spine, figures table, slide plan, visual needs per slide.
 2. **Propose 3 styles** (gate): run `propose_styles.py` with the deck's title/subtitle and kind → `style_proposals.png` + `style_proposals.pptx` + `proposals.json`. The user picks a direction, or mixes ("palette of 1, dark hero of 2").
-3. **Write `deck.json`** following `references/spec-schema.md` and the copy budgets; build with `build_deck.py`.
-4. **Render & QA**: `render_qa.py`, read the contact sheet and dense slides at full size, fix overflow/overlap/order issues, re-render, then deliver the `.pptx`, the contact sheet, and a short summary with image credits and editing notes.
+3. **Write `deck.json`** following `references/spec-schema.md` and the copy budgets; build with `build_deck.py --validate`.
+4. **Render & QA**: fix `validate_pptx.py` findings, read the ghost deck (`inspect_pptx.py --titles`), run `render_qa.py`, read the contact sheet and dense slides at full size, fix overflow/overlap/order issues, re-render, then deliver the `.pptx`, the contact sheet, and a short summary with image credits and editing notes.
 
 The full instructions an agent follows are in [`slide-maker/SKILL.md`](slide-maker/SKILL.md); the long-form guidance is in [`slide-maker/references/`](slide-maker/references/).
 
@@ -160,7 +191,7 @@ Details and how to add your own Morph objects: [`slide-maker/references/motion.m
 
 Each slide decides its visual via `image`, `art`, `seed`:
 
-- **User images** — `"image": {"path": "assets/photo.jpg"}` (relative to the spec); always preferred, no network.
+- **User images** — `"image": {"path": "assets/photo.jpg", "alt": "Team reviewing a prototype"}` (relative to the spec); always preferred, no network. Add `alt` / `image_alt` on content photos for accessibility; generated art, backgrounds and icons are decorative automatically.
 - **Sourced photos** — `"image": {"query": "modern office finance", "cache_key": "pitch-office", "art": "grid"}` tries Unsplash (if `UNSPLASH_ACCESS_KEY` is set), then Openverse (no key; CC0/PDM/CC-BY/CC-BY-SA only; anonymous limit ≈ 10 searches/day), then Wikimedia Commons. Photos are cached under `assets/_cache/photos/`, and credits are written to `deck.report.json` and the last slide's speaker notes. If search fails or is rate-limited, the builder silently generates procedural art instead — builds never break offline.
 - **Procedural artwork** — 6 deterministic styles (`mesh`, `girih`, `rings`, `waves`, `blocks`, `grid`) seeded per slide and coloured from the theme's art palette.
 - **Icons** — 156 bundled Lucide SVGs, tinted per theme token.
@@ -186,8 +217,12 @@ Copy rules and details: [`slide-maker/references/persian-rtl.md`](slide-maker/re
 |---|---|---|
 | `scripts/setup_fonts.py` | install bundled Vazirmatn + Poppins for the current user | — |
 | `scripts/propose_styles.py` | build 3 style directions + comparison sheet | `--brief`, `--title`, `--subtitle`, `--kind`, `--themes a,b,c`, `--out-dir`, `--no-render`, `--list-kinds` |
-| `scripts/build_deck.py` | build `.pptx` + `.report.json` from a spec | `spec`, `-o out.pptx`, `--theme`, `--language`, `--no-motion`, `--no-morph`, `--list-themes` |
-| `scripts/render_qa.py` | PowerPoint → PDF → PNGs + contact sheet + inspect JSON | `pptx`, `--out-dir`, `--dpi`, `--cols`, `--thumb-width` |
+| `scripts/build_deck.py` | build `.pptx` + `.report.json` from a spec | `spec`, `-o out.pptx`, `--theme`, `--language`, `--no-motion`, `--no-morph`, `--base template.pptx`, `--validate`, `--list-themes` |
+| `scripts/render_qa.py` | PowerPoint → PDF → PNGs + contact sheet + inspect JSON (+ static validation) | `pptx`, `--out-dir`, `--dpi`, `--cols`, `--thumb-width`, `--no-static-check` |
+| `scripts/validate_pptx.py` | static OOXML + geometry/overflow/a11y checks, no PowerPoint | `pptx`, `--json report.json`, `--strict`, `--quiet`, `--max-list N` |
+| `scripts/inspect_pptx.py` | read a deck: Markdown, ghost deck, stats, placeholders, JSON | `pptx`, `--titles`, `--stats`, `--placeholders`, `--json [file]`, `--no-notes`, `--out file` |
+| `scripts/edit_deck.py` | edit an existing deck without rebuilding | `list`, `show --slide N`, `set-text`, `set-notes`, `set-fill`, `set-position`, `set-alt`, `clone`, `delete`, `move`, `hide`, `unhide`; `-o out.pptx`, `--no-backup` |
+| `scripts/theme_audit.py` | WCAG contrast audit of bundled themes | `--theme key`, `--json file`, `--quiet`, `--strict` |
 
 `export_pptx.ps1` is called by `render_qa.py` and `propose_styles.py`; you do not run it directly.
 
@@ -199,10 +234,13 @@ Copy rules and details: [`slide-maker/references/persian-rtl.md`](slide-maker/re
 - **Photo search is best-effort** and quota-limited (Openverse anonymous); procedural art is the always-available fallback.
 - **15 fixed layouts at 16:9.** Free-form canvas work, 4:3, or custom illustration is outside the builder — edit in PowerPoint afterwards.
 - **Copy budgets are real.** Cards and titles that need much more text should move to `split`, `table`, `statement` or `chart` bullets instead of shrinking type below the scale.
+- **Template support is inheritance, not conversion.** `--base` keeps the template's master/layouts/theme parts and drops its slides; slide-maker's own theme tokens still colour text and shapes and the canvas is forced to 16:9.
+- **Static overflow checks are estimates** from bundled font metrics — a strong pre-screen, not a substitute for reading the real PowerPoint render.
+- **`edit_deck.py` edits text, notes, fill, position, alt text and slide order**; it does not create new charts/tables or restructure groups (use the spec + builder for that).
 
 ## Evals
 
-[`slide-maker/evals/evals.json`](slide-maker/evals/evals.json) contains four test scenarios with expectations: a Persian business request that must pass through the style gate, an English startup pitch where the agent chooses the theme itself, an academic report-to-talk conversion, and a restyle/animation request.
+[`slide-maker/evals/evals.json`](slide-maker/evals/evals.json) contains five test scenarios with expectations: a Persian business request that must pass through the style gate, an English startup pitch where the agent chooses the theme itself, an academic report-to-talk conversion, a restyle/animation request, and an in-place edit of an existing deck (set title, hide, clone, alt text) without rebuilding.
 
 ## Credits & licences
 

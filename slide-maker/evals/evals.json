@@ -61,6 +61,22 @@
         "The agent delivers rendered evidence (contact sheet and/or slide PNGs) and reports slide count, theme, morph count and any issues fixed",
         "If the agent changed the layout code rather than the spec, the change is general (not hard-coded for one slide) and the demo deck is re-rendered"
       ]
+    },
+    {
+      "id": 5,
+      "prompt": "Here is the deck we presented last week (deck.pptx). Don't rebuild it: change the title of slide 4 to «بازخورد سازنده چه ویژگی‌هایی دارد؟», hide slide 9 (it's appendix), duplicate slide 5 right after itself, and add alt text «تصویر تیم در کارگاه» to the picture on slide 5. Then make sure the file still opens and nothing overflows.",
+      "expected_output": "The agent inspects the existing deck, edits it in place with edit_deck.py (set-text, hide, clone, set-alt; a .bak is written), verifies with validate_pptx.py, renders with PowerPoint to confirm the clone animates and the text fits, and reports what changed without rebuilding the whole deck.",
+      "files": [
+        "examples/strategy-fa/deck.json"
+      ],
+      "expectations": [
+        "The agent inspects the deck first (inspect_pptx.py --titles / edit_deck.py list and show) instead of guessing shape indexes",
+        "The agent uses edit_deck.py (or equivalent python-pptx editing) on the existing pptx: set-text on slide 4, hide slide 9, clone slide 5 after slide 5, set-alt on the picture",
+        "The slide-4 title is replaced with the requested Persian text and keeps its original Persian font (Vazirmatn) and weight",
+        "Slide 9 is hidden (not deleted) and still exists in the file; the cloned slide is at position 6 and carries the same notes/timing as slide 5",
+        "validate_pptx.py is run after the edits (0 errors; any overflow warning is addressed) and render_qa.py confirms the edited deck opens in PowerPoint with Morph intact",
+        "The agent keeps a backup (.bak) or writes to a copy and reports paths and changes in Persian"
+      ]
     }
   ]
 }

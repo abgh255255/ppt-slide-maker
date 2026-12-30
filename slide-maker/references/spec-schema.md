@@ -54,19 +54,24 @@ python scripts/build_deck.py deck.json -o out/deck.pptx [--theme KEY] [--languag
 | `bg_alt` | Use the alternate background token (`bg_alt`) for this slide. |
 | `hero` | Force hero (dark palette) or non-hero styling; by default `cover`, `section`, `closing` are heroes. |
 | `image` / `art` / `seed` / `flip` | Visual specification, see [Visuals](#visuals). |
+| `image_alt` | Alt text for the slide's picture (`alt` inside the `image` dict also works; team items accept `image_alt`). Give content photos a real description; generated art, backgrounds, icons are decorative automatically (`descr=""`). |
 
 ### Visuals
 
 ```json
-"image": {"path": "img/team.jpg"}                       // your own file (relative to the spec)
+"image": {"path": "img/team.jpg", "alt": "تیم محصول در جلسهٔ طراحی"}
 "image": {"query": "team meeting office", "cache_key": "team", "art": "mesh", "seed": 11}
 "image": "girih"                                         // art style name directly
 "art": "rings", "seed": 4                                // procedural art only
+"image_alt": "نمودار رشد درآمد"                           // alt for the slide visual
 ```
 
 - `path` wins when the file exists. `query` tries a licensed photo; if that fails
   (offline, quota, no results) the `art` style (or the theme's default art) is generated
   instead. `seed` makes generated art deterministic.
+- Accessibility: content images (a user file or a sourced photo) should carry `alt` /
+  `image_alt`; `validate_pptx.py` lists pictures that still only have a file name as
+  their description. Procedural art without `alt` is saved as decorative.
 - `flip` flips the visual horizontally; by default generated art is flipped on RTL decks
   so the light travels from the reading start.
 - Photo orientation defaults to `"landscape"`; set `"orientation": "square"` or

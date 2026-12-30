@@ -9,6 +9,7 @@ pick layouts, run the style gate, build, QA and deliver.
 python scripts/setup_fonts.py            # once per machine / after font updates
 python scripts/build_deck.py --list-themes
 python scripts/propose_styles.py --list-kinds
+python scripts/theme_audit.py --quiet    # WCAG contrast of the bundled theme pairs
 ```
 
 `setup_fonts.py` copies the bundled Vazirmatn (6 faces) and Poppins (4 faces) to the
@@ -134,35 +135,52 @@ python -c "import sys,json; sys.path.insert(0,'scripts'); import icons; d=json.l
 ## 4. Build
 
 ```bash
-python scripts/build_deck.py deck.json -o out/deck.pptx
+python scripts/build_deck.py deck.json -o out/deck.pptx --validate
+# optional: --base corporate-template.pptx   (inherit master/layouts/theme; .potx accepted)
 ```
 
 Console output: output path, slide count, theme, language/direction, morph count,
-animated slide count, credits. A `deck.report.json` is written next to the pptx. A
-build error names the slide index and layout; the most common causes are a missing
-`layout`, an unknown layout name, or a visual `path` that does not exist (falls back to
-art, no error) — real errors are JSON syntax errors and malformed item lists.
+animated slide count, credits, base template. A `deck.report.json` is written next to
+the pptx. A build error names the slide index and layout; the most common causes are a
+missing `layout`, an unknown layout name, or a visual `path` that does not exist (falls
+back to art, no error) — real errors are JSON syntax errors and malformed item lists.
+
+With `--base`, the template's existing slides are dropped, its master, layouts and
+theme parts stay, and the canvas is forced to 16:9. Use it when the user hands over a
+company template (`.pptx`/`.potx`); check one rendered slide to confirm the master's
+logo/footer sits where you expect with slide-maker's margins.
 
 ## 5. Render & QA
 
 ```bash
+python scripts/validate_pptx.py out/deck.pptx              # fast, no PowerPoint; --strict, --json
+python scripts/inspect_pptx.py out/deck.pptx --titles      # ghost deck: read the titles in order
 python scripts/render_qa.py out/deck.pptx --dpi 110 --cols 4 --thumb-width 560
 ```
 
 Artifacts in `out/deck_qa/`: `deck.pdf`, `slide-01.png`…, `contact_sheet.png`,
-`inspect.json`, `inspect_summary.txt`. `inspect_summary.txt` prints per slide: shape
-count, entrance-effect count, transition name and EntryEffect id.
+`inspect.json`, `inspect_summary.txt`, `static_validation.json`. `inspect_summary.txt`
+prints per slide: shape count, entrance-effect count, transition name and EntryEffect id,
+plus the static validation summary (errors / warnings / notes).
 
 QA order that catches most issues fast:
 
-1. `inspect_summary.txt`: `morph slides = N-1`, `animated slides = N`, slide 1 Fade.
-2. `contact_sheet.png`: scan for overlap, overflow, empty space, rhythm (variety of
+1. `validate_pptx.py`: 0 errors; read warnings (overflow, overlapping text boxes, type
+   under 8.5 pt, placeholders) and fix them in the spec or with `edit_deck.py` before
+   rendering. Notes (8.5-9.5 pt type, pictures without alt text) are optional polish.
+2. Ghost deck (`inspect_pptx.py --titles`): reading only the slide titles should give a
+   coherent argument; if not, rewrite titles (messages, not labels).
+3. `inspect_summary.txt`: `morph slides = N-1`, `animated slides = N`, slide 1 Fade.
+4. `contact_sheet.png`: scan for overlap, overflow, empty space, rhythm (variety of
    layouts), consistent chrome, plain-looking slides.
-3. Full-size PNGs for dense slides: table, compare, chart, cards, timeline, team, plus
+5. Full-size PNGs for dense slides: table, compare, chart, cards, timeline, team, plus
    cover and closing. Check each against `qa-checklist.md`.
-4. Fix and re-render. Two or three passes is normal. Keep the fixes minimal: usually
+6. Fix and re-render. Two or three passes is normal. Keep the fixes minimal: usually
    shortening copy in the spec, occasionally a layout code fix (widths, spacing, RTL
    order) that benefits all future decks.
+
+If a deck already exists and only the copy changed, skip the rebuild: edit with
+`edit_deck.py` (next section), then `validate_pptx.py` + `render_qa.py` again.
 
 ## 6. Deliver
 
@@ -176,6 +194,36 @@ Deliver in the user's language, concise:
   blank ones.
 - Limitations honestly: Morph needs PowerPoint 2019/365; QA render needs desktop
   PowerPoint; photo search can fall back to generated art.
+
+## 7. Editing an existing deck (`edit_deck.py`)
+
+When the user asks for changes to a delivered or third-party `.pptx` (new title, fix a
+typo, swap an image's alt text, reorder/hide a slide, change notes), do not rebuild from
+a spec you may not have. Edit the file in place:
+
+```bash
+python scripts/inspect_pptx.py deck.pptx --titles          # see the structure first
+python scripts/edit_deck.py deck.pptx list                 # slide numbers, titles
+python scripts/edit_deck.py deck.pptx show --slide 5       # shape indexes & names
+python scripts/edit_deck.py deck.pptx set-text --slide 5 --name Title --text "…"
+python scripts/edit_deck.py deck.pptx set-text --slide 5 --find "old" --text "new"
+python scripts/edit_deck.py deck.pptx set-notes --slide 5 --text "…"
+python scripts/edit_deck.py deck.pptx set-alt --slide 5 --shape 8 --alt "…"
+python scripts/edit_deck.py deck.pptx clone --slide 5 --after 5
+python scripts/edit_deck.py deck.pptx move --slide 30 --to 6
+python scripts/edit_deck.py deck.pptx hide --slide 9       # unhide to restore
+python scripts/edit_deck.py deck.pptx delete --slide 9
+python scripts/validate_pptx.py deck.pptx                  # always after editing
+```
+
+- In-place edits write `deck.pptx.bak` first; `-o new.pptx` leaves the original alone.
+- `set-text` keeps the first run's font/size/colour/alignment and replaces the whole
+  shape text; `\n` starts a new paragraph. Longer text can overflow a fixed box —
+  `validate_pptx.py` will tell you (`overflow` warning), shorten or `set-position --h`.
+- `clone` copies the slide XML, remaps image/chart relationships to the new slide part,
+  copies notes and keeps the entrance/Morph timing, so the duplicate animates too.
+- To convert into a reusable template is out of scope: edit visually in PowerPoint and
+  save as `.potx`, then pass it to `build_deck.py --base`.
 
 ## Worked example (demo deck)
 

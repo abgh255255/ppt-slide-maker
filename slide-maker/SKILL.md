@@ -14,11 +14,28 @@ The toolkit lives next to this file:
 ```
 scripts/    build_deck.py · propose_styles.py · render_qa.py · export_pptx.ps1
             deckkit.py · layouts.py · motion.py · art.py · icons.py · images.py · setup_fonts.py
-assets/     themes.json (8 presets) · fonts/ (Vazirmatn + Poppins) · icons/ (156 Lucide SVGs)
+            inspect_pptx.py · validate_pptx.py · edit_deck.py · theme_audit.py
+assets/     themes.json (8 presets, WCAG-audited) · fonts/ (Vazirmatn + Poppins) · icons/ (156 Lucide SVGs)
 references/ spec-schema.md · design-system.md · motion.md · visuals.md ·
             persian-rtl.md · workflow.md · qa-checklist.md
 examples/   strategy-fa/deck.json (16 slides) · pitch-en/deck.json (14 slides) · proposals/brief.json
 ```
+
+New in the toolkit (no extra dependencies):
+
+- `validate_pptx.py` — static QA with no PowerPoint: zip/XML/relationships/content-types,
+  chart XML, dangling slide references, shapes past the slide edge, text overflow
+  estimated with the real Vazirmatn/Poppins metrics, overlapping text boxes, tiny type,
+  missing picture alt text, leftover placeholder words. Exit code 0/1 → usable in a loop.
+- `inspect_pptx.py` — read any `.pptx` back: slide text, tables, chart data, notes as
+  Markdown; `--titles` prints a ghost deck (does the title sequence alone tell the
+  story?); `--stats`, `--placeholders`, `--json`.
+- `edit_deck.py` — surgical post-build edits on an existing file (`list`, `show`,
+  `set-text`, `set-notes`, `set-fill`, `set-position`, `set-alt`, `clone`, `delete`,
+  `move`, `hide`/`unhide`) with automatic `.bak` backup.
+- `theme_audit.py` — WCAG contrast audit of every theme pair the layouts use.
+- `build_deck.py --base template.pptx` — inherit a template's master/layouts/theme;
+  `.potx` is accepted too. `--validate` runs the static checks right after building.
 
 Run scripts from the skill directory (`python scripts/<name>.py`). Everything is
 Python 3.10+; core deps: `python-pptx`, `Pillow`, `lxml`, `requests`, `resvg-py`
@@ -34,9 +51,11 @@ for the QA render step.
 2. **Never invent facts.** Statistics, names, dates, prices and quotes come from the
    user's content or are clearly labelled placeholders. Numbers in the deck must match
    the numbers in the source.
-3. **Always render and look.** After building, export with real PowerPoint, read the
-   PNGs or the contact sheet yourself, and fix every overflow, overlap, clipped text or
-   wrong-direction element. Never deliver a deck you have not seen rendered.
+3. **Always validate, render and look.** After building, run the static checks
+   (`build_deck.py --validate`, or `render_qa.py` which runs them automatically), export
+   with real PowerPoint, read the PNGs or the contact sheet yourself, and fix every
+   overflow, overlap, clipped text or wrong-direction element. Never deliver a deck you
+   have not seen rendered.
 4. **Everything stays editable.** Text stays text (no screenshots of text), charts are
    native chart objects, tables are native tables, cards are shape groups. Photos and
    icons are the only embedded raster content.
@@ -161,28 +180,47 @@ Rules that keep quality high:
 ### Step 4 - Build
 
 ```bash
-python scripts/build_deck.py deck.json -o out/deck.pptx
+python scripts/build_deck.py deck.json -o out/deck.pptx --validate
 # useful flags: --theme <key>  --language fa|en  --no-motion  --no-morph
+#               --base template.pptx   (inherit master/layouts/theme; .potx accepted)
+#               --validate             (run validate_pptx after building; exit 1 on errors)
 ```
 
 Output: `deck.pptx` + `deck.report.json` (slides, layouts, morph count, animation
-count, image credits). Console prints slides / theme / language / morph+animation
-counts and any image credits. Every slide after the first automatically gets a
-**Morph** transition; each layout contributes a staggered entrance sequence
+count, image credits, base template). Console prints slides / theme / language /
+morph+animation counts and any image credits. Every slide after the first automatically
+gets a **Morph** transition; each layout contributes a staggered entrance sequence
 (see `references/motion.md`).
 
 Optional: pass `--theme` to override the spec; use `"motion": false` or `"morph": false`
-per deck (`meta`) or per slide to opt out.
+per deck (`meta`) or per slide to opt out. `--base` keeps the user's template's master
+decorations (logo, footer shapes), layouts and theme parts. The canvas is forced to 16:9
+(13.333 × 7.5 in) so the fixed layouts stay valid; the template's existing slides are
+dropped and slide-maker's theme tokens still colour the content, so the template's
+master shapes should sit in the margins/background. Verify a base build in PowerPoint
+before delivery. Run `python scripts/theme_audit.py` after editing `themes.json`.
 
 ### Step 5 - Render & QA (mandatory)
 
 ```bash
+python scripts/validate_pptx.py out/deck.pptx        # fast, no PowerPoint; add --strict to fail on warnings
 python scripts/render_qa.py out/deck.pptx --dpi 110 --cols 4 --thumb-width 560
 ```
 
-This opens the file in **real PowerPoint** via COM, exports PDF, writes `inspect.json`
-(per-slide transition effect + entrance-effect count recognised by PowerPoint),
-rasterizes pages to PNG and builds `contact_sheet.png` in `out/deck_qa/`. Confirm:
+`validate_pptx.py` is the first gate: it reads the package (every XML part, relationship,
+content type, slide list, chart series/hole size/doughnut labels) and measures text
+against box geometry. `errors` are broken files (always fix); `warnings` are likely
+visual problems (overflow, overlapping text boxes, text under 8.5 pt, placeholder words);
+`notes` are advisories (type 8.5–9.5 pt, pictures without alt text, overlapping text
+boxes that are usually design layering). `render_qa.py` runs the same checks and writes
+`static_validation.json` next to the render artifacts (skip with `--no-static-check`).
+`python scripts/inspect_pptx.py out/deck.pptx --titles` prints the ghost deck — read it
+before rendering to check that the titles alone carry the argument.
+
+`render_qa.py` opens the file in **real PowerPoint** via COM, exports PDF, writes
+`inspect.json` (per-slide transition effect + entrance-effect count recognised by
+PowerPoint), rasterizes pages to PNG and builds `contact_sheet.png` in `out/deck_qa/`.
+Confirm:
 
 - `morph slides = N-1` (EntryEffect 3954), slide 1 = Fade (3849), every slide has
   `effects > 0` when motion is on.
@@ -271,6 +309,9 @@ Each slide decides its own visual through `image` / `art` / `seed`:
   fail offline.
 - `"art": "girih|mesh|rings|waves|blocks|grid"` + `"seed": n` - deterministic generated
   artwork in the theme's art palette. No network, no license issues.
+- Accessibility: add `"image_alt": "…"` (or `"alt"` inside the image dict) on content
+  photos; generated art, backgrounds, scrims and icons are marked decorative
+  automatically. `validate_pptx.py` lists content pictures that still lack alt text.
 - Icons: `"icon": "<lucide-name>"`, tinted PNGs generated on demand.
 
 Details, credits format and how to add local fonts/icons: `references/visuals.md`.
@@ -279,14 +320,40 @@ Persian/RTL specifics (digits, ZWNJ, bullet markers, font mapping, bidi rules):
 
 ## Editing after delivery
 
-The `.pptx` is a normal editable file. Things the user may want to know:
+The `.pptx` is a normal editable file, and small change requests do **not** need a full
+rebuild — edit the file directly with `edit_deck.py` (the source spec may be gone, the
+user may have edited in PowerPoint already). Always run `validate_pptx.py` (or re-render)
+after editing, because `set-text` can push a fixed box into overflow.
 
-- Text, colors, shapes, charts and tables are native PowerPoint objects. Native charts
-  open "Edit Data" with the values already filled in.
+```bash
+python scripts/edit_deck.py deck.pptx list                               # slides + titles
+python scripts/edit_deck.py deck.pptx show --slide 5                     # shape indexes/names/boxes
+python scripts/edit_deck.py deck.pptx set-text --slide 5 --name Title --text "New title"
+python scripts/edit_deck.py deck.pptx set-text --slide 5 --find "old phrase" --text "new phrase"
+python scripts/edit_deck.py deck.pptx set-notes --slide 5 --text "…"
+python scripts/edit_deck.py deck.pptx set-fill --slide 3 --shape 2 --color 55705A
+python scripts/edit_deck.py deck.pptx set-position --slide 3 --shape 2 --w 4.2 --h 1.5
+python scripts/edit_deck.py deck.pptx set-alt --slide 7 --shape 12 --alt "icon of a scale"
+python scripts/edit_deck.py deck.pptx clone --slide 5 --after 5          # duplicate (keeps morph/timing)
+python scripts/edit_deck.py deck.pptx move --slide 31 --to 6
+python scripts/edit_deck.py deck.pptx hide --slide 9                     # / unhide
+python scripts/edit_deck.py deck.pptx delete --slide 9
+```
+
+- `set-text` replaces the whole shape text, keeping the first run's font, size, colour
+  and paragraph alignment (`\n` starts a new paragraph); keep new copy within the old
+  length budget and re-run `validate_pptx.py`.
+- `-o out.pptx` writes a copy; in-place edits leave a `.bak` next to the file. `clone`
+  remaps image/chart relationships and copies notes + timing, so Morph keeps working.
+- To read a deck someone else made (or audit your own): `inspect_pptx.py deck.pptx`
+  prints Markdown, `--titles` a ghost deck, `--stats` counts, `--placeholders` leftover
+  filler text, `--json file` a structured dump.
 - The logo square and progress bar are named `!!mark` and `!!progress`; keep the `!!`
   names (Selection Pane → rename) if they want Morph to keep matching them after
-  adding slides. New slides should be duplicated from an existing slide, not created
-  from a blank layout, to keep chrome consistent.
+  adding slides. Prefer `edit_deck.py clone` (or PowerPoint's Duplicate Slide) over a
+  blank layout to keep chrome consistent.
+- Text, colors, shapes, charts and tables are native PowerPoint objects. Native charts
+  open "Edit Data" with the values already filled in.
 - Bundled fonts (Vazirmatn, Poppins) are installed by `scripts/setup_fonts.py`; on
   another machine install them from `assets/fonts/` or pick substitutes (text may
   reflow slightly).
@@ -307,6 +374,14 @@ The `.pptx` is a normal editable file. Things the user may want to know:
 - Copy length budgets are real: if the user insists on long text, switch to layouts
   that can take it (split, table, statement, chart bullets) instead of shrinking type
   below ~11 pt.
+- Template support (`--base`) inherits the master, layouts and theme parts and forces a
+  16:9 canvas; slide-maker's theme tokens (not the template's colour theme) still colour
+  the text and shapes, and the template's own slides are dropped. It is not a full
+  "adopt any existing deck's design system" converter.
+- Overflow detection in `validate_pptx.py` estimates wrapping from bundled font metrics;
+  it is a strong pre-screen, not a substitute for reading the PowerPoint render.
+- `edit_deck.py` edits text, notes, fill, position, alt text and slide order; it does
+  not add new charts/tables or restructure groups.
 
 ## References
 
