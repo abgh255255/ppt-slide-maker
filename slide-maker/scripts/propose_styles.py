@@ -260,8 +260,10 @@ def main() -> int:
     ap.add_argument("--brief", help="brief JSON: {title, subtitle, kind, language, brand, meta}")
     ap.add_argument("--title")
     ap.add_argument("--subtitle")
-    ap.add_argument("--kind", default="default", help="business|startup|pitch|academic|creative|tech|finance|luxury|personal|default")
-    ap.add_argument("--language", default="fa")
+    # NOTE: defaults are None on purpose - a truthy CLI default would overwrite the
+    # kind/language that came from --brief.
+    ap.add_argument("--kind", default=None, help="education|business|startup|pitch|academic|creative|tech|finance|luxury|personal|default")
+    ap.add_argument("--language", default=None, help="fa|en (default: from brief, else fa)")
     ap.add_argument("--themes", help="comma separated theme keys (overrides --kind mapping)")
     ap.add_argument("--count", type=int, default=3)
     ap.add_argument("--out-dir", default="style_proposals")
@@ -283,8 +285,12 @@ def main() -> int:
         brief["subtitle"] = args.subtitle
     if args.kind:
         brief["kind"] = args.kind
+    elif not brief.get("kind"):
+        brief["kind"] = "default"
     if args.language:
         brief["language"] = args.language
+    elif not brief.get("language"):
+        brief["language"] = "fa"
     themes = [t.strip() for t in args.themes.split(",") if t.strip()] if args.themes else None
     res = propose(brief, args.out_dir, count=args.count, themes=themes, render=not args.no_render)
     print("Style proposals:")
