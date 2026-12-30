@@ -49,7 +49,7 @@ def main() -> int:
     if not args.spec:
         ap.error("the following arguments are required: spec")
     spec_path = Path(args.spec)
-    spec = json.loads(spec_path.read_text(encoding="utf8"))
+    spec = json.loads(spec_path.read_text(encoding="utf-8-sig"))
     meta = spec.setdefault("meta", {})
     if args.theme:
         meta["theme"] = args.theme

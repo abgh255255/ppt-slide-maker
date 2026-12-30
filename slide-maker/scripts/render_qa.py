@@ -164,6 +164,7 @@ def main() -> int:
     ap.add_argument("--no-sheet", action="store_true")
     ap.add_argument("--no-inspect", action="store_true")
     ap.add_argument("--no-static-check", action="store_true", help="skip validate_pptx (OOXML + geometry checks)")
+    ap.add_argument("--no-design-score", action="store_true", help="skip the 5-axis design score")
     args = ap.parse_args()
     pptx = Path(args.pptx)
     if not pptx.exists():
@@ -187,12 +188,28 @@ def main() -> int:
     if not args.no_static_check:
         static_txt = static_validation(pptx, out_dir)
         print(static_txt)
+    design_txt = ""
+    if not args.no_design_score:
+        try:
+            if str(HERE) not in sys.path:
+                sys.path.insert(0, str(HERE))
+            import design_score
+            res = design_score.score_deck(pptx, pngs)
+            (out_dir / "design_score.json").write_text(
+                json.dumps(res, ensure_ascii=False, indent=2), encoding="utf8")
+            design_txt = design_score.format_report(res)
+            print(design_txt)
+            if not res["pass"]:
+                print("DESIGN GATE: below 4.0 - fix the weak axes before delivering.")
+        except Exception as exc:  # never let QA fail because the rubric crashed
+            design_txt = f"Design score unavailable: {exc}"
+            print(design_txt)
     print(f"PDF: {pdf}")
     print(f"PNGs: {len(pngs)} in {out_dir}")
     if sheet:
         print(f"Contact sheet: {sheet}")
     # persist a compact summary next to artifacts
-    full = summary + ("\n\n" + static_txt if static_txt else "")
+    full = "\n\n".join(x for x in (summary, static_txt, design_txt) if x)
     (out_dir / "inspect_summary.txt").write_text(full + "\n", encoding="utf8")
     return 0
 

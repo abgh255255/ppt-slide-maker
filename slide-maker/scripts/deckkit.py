@@ -34,6 +34,26 @@ ASSETS = ROOT / "assets"
 FONT_DIR = ASSETS / "fonts"
 THEMES: dict[str, dict] = json.loads((ASSETS / "themes.json").read_text(encoding="utf8"))
 
+def normalize_tokens(colors: dict, theme: dict | None = None) -> dict:
+    """Return a copy of a theme's color map with the semantic token set filled in.
+
+    Token roles (v2): page / surface / surface_alt / ink / muted / line / primary /
+    primary_tint / highlight_bg / secondary / accent / hero_bg (= dark_bg) / hero_ink
+    (= on_dark) / photo_tint / art_duotone. Layouts read these through fallbacks so older
+    custom themes keep working.
+    """
+    theme = theme or {}
+    c = dict(colors or {})
+    c.setdefault("surface_alt", c.get("bg_alt") or c.get("surface"))
+    c.setdefault("bg_alt", c["surface_alt"])
+    c.setdefault("on_dark", c.get("hero_ink"))
+    c.setdefault("dark_bg", c.get("hero_bg"))
+    c.setdefault("highlight_bg", c.get("primary_tint") or c.get("surface"))
+    c.setdefault("photo_tint", c.get("primary"))
+    c.setdefault("art_duotone", [c.get("dark_bg"), c.get("secondary")])
+    return c
+
+
 W, H = 13.333, 7.5
 ML = 0.72                      # left/right page margin
 CW = W - 2 * ML                # content width
@@ -72,6 +92,55 @@ FONT_FILES = {
     ("latin", "bold"): "Poppins-Bold.ttf",
     ("latin", "extrabold"): "Poppins-Bold.ttf",
     ("latin", "black"): "Poppins-Bold.ttf",
+}
+# Display / serif faces (typography 2.0). ``face`` is chosen per text box or paragraph:
+#   body (default) | display (headlines, statements, big numbers) | serif (Latin serif accents)
+FA_DISPLAY_FONTS = {
+    "regular": ("Estedad Display", True),
+    "medium": ("Estedad Display", True),
+    "semibold": ("Estedad Display", True),
+    "bold": ("Estedad Display", True),
+    "extrabold": ("Estedad Display Black", False),
+    "black": ("Estedad Display Black", False),
+}
+LATIN_DISPLAY_FONTS = {
+    "regular": ("Fraunces Display", False),
+    "medium": ("Fraunces Display", False),
+    "semibold": ("Fraunces Display", False),
+    "bold": ("Fraunces Display", True),
+    "extrabold": ("Fraunces Display", True),
+    "black": ("Fraunces Display", True),
+}
+FONT_FILES_BY_FACE = {
+    "body": FONT_FILES,
+    "display": {
+        ("fa", "regular"): "EstedadDisplay-Bold.ttf",
+        ("fa", "medium"): "EstedadDisplay-Bold.ttf",
+        ("fa", "semibold"): "EstedadDisplay-Bold.ttf",
+        ("fa", "bold"): "EstedadDisplay-Bold.ttf",
+        ("fa", "extrabold"): "EstedadDisplayBlack-Regular.ttf",
+        ("fa", "black"): "EstedadDisplayBlack-Regular.ttf",
+        ("latin", "regular"): "FrauncesDisplay-Regular.ttf",
+        ("latin", "medium"): "FrauncesDisplay-Regular.ttf",
+        ("latin", "semibold"): "FrauncesDisplay-Regular.ttf",
+        ("latin", "bold"): "FrauncesDisplay-Bold.ttf",
+        ("latin", "extrabold"): "FrauncesDisplay-Bold.ttf",
+        ("latin", "black"): "FrauncesDisplay-Bold.ttf",
+    },
+    "serif": {
+        ("fa", "regular"): "Vazirmatn-Regular.ttf",
+        ("fa", "medium"): "Vazirmatn-Medium.ttf",
+        ("fa", "semibold"): "Vazirmatn-SemiBold.ttf",
+        ("fa", "bold"): "Vazirmatn-Bold.ttf",
+        ("fa", "extrabold"): "Vazirmatn-ExtraBold.ttf",
+        ("fa", "black"): "Vazirmatn-Black.ttf",
+        ("latin", "regular"): "FrauncesDisplay-Regular.ttf",
+        ("latin", "medium"): "FrauncesDisplay-Regular.ttf",
+        ("latin", "semibold"): "FrauncesDisplay-Regular.ttf",
+        ("latin", "bold"): "FrauncesDisplay-Bold.ttf",
+        ("latin", "extrabold"): "FrauncesDisplay-Bold.ttf",
+        ("latin", "black"): "FrauncesDisplay-Bold.ttf",
+    },
 }
 WEIGHT_ALIASES = {"normal": "regular", "semi": "semibold", "heavy": "extrabold", "light": "regular"}
 
@@ -132,18 +201,18 @@ def pad2(value, fa: bool = True) -> str:
     return loc_num(f"{int(value):02d}", fa)
 
 
-def text_width(text: str, size: float, weight: str = "regular", script: str | None = None) -> float:
+def text_width(text: str, size: float, weight: str = "regular", script: str | None = None, face: str = "body") -> float:
     """Approximate rendered width in inches of a single-line string."""
     script = script or ("fa" if has_fa(text) else "latin")
-    f = _pil_font(script, norm_weight(weight), max(8, int(round(size))))
+    f = _pil_font(script, norm_weight(weight), max(8, int(round(size))), face)
     lines = str(text).split("\n") or [""]
     return max(f.getlength(line) for line in lines) / 72.0
 
 
-def estimate_lines(text: str, size: float, width_in: float, weight: str = "regular") -> int:
+def estimate_lines(text: str, size: float, width_in: float, weight: str = "regular", face: str = "body") -> int:
     """Rough line count for height budgeting (uses bundled font metrics)."""
     script = "fa" if has_fa(text) else "latin"
-    f = _pil_font(script, norm_weight(weight), max(8, int(round(size))))
+    f = _pil_font(script, norm_weight(weight), max(8, int(round(size))), face)
     limit = width_in * 72
     lines, cur = 1, 0.0
     for si, seg in enumerate(text.split("\n")):
@@ -161,13 +230,18 @@ def estimate_lines(text: str, size: float, width_in: float, weight: str = "regul
     return lines
 
 
-@lru_cache(maxsize=256)
-def _pil_font(script: str, weight: str, size: int):
-    path = FONT_DIR / FONT_FILES.get((script, weight), FONT_FILES[("fa" if script == "fa" else "latin", "regular")])
+@lru_cache(maxsize=512)
+def _pil_font(script: str, weight: str, size: int, face: str = "body"):
+    files = FONT_FILES_BY_FACE.get(face, FONT_FILES)
+    fallback = files[("fa" if script == "fa" else "latin", "regular")]
+    path = FONT_DIR / files.get((script, weight), fallback)
     try:
         return ImageFont.truetype(str(path), size)
     except Exception:
-        return ImageFont.load_default()
+        try:
+            return ImageFont.truetype(str(FONT_DIR / fallback), size)
+        except Exception:
+            return ImageFont.load_default()
 
 
 # --------------------------------------------------------------------------- visuals
@@ -276,8 +350,13 @@ class Deck:
         if self.theme_key not in THEMES:
             self.theme_key = "saffron-teal"
         self.theme = THEMES[self.theme_key]
-        self.c = self.theme["colors"]
+        self.c = normalize_tokens(self.theme["colors"], self.theme)
         self.dark = bool(self.theme.get("dark_slides"))
+        # flat editorial mode: no drop shadows, near-square corners, no gradient art
+        self.flat = bool(meta.get("flat", self.theme.get("flat", False)))
+        self.flat_radius = float(self.theme.get("radius", 0.05))
+        self.art_default = meta.get("art_style") or self.theme.get("art", "mesh")
+        self.header_style = meta.get("header_style") or "standard"
         self.brand = spec.get("brand") or {}
         self.slides = spec.get("slides") or []
         self.motion_on = bool(motion_on and meta.get("motion", True) is not False and spec.get("motion", True) is not False)
@@ -310,6 +389,45 @@ class Deck:
         self.prs.core_properties.title = str(m.get("title") or spec.get("title") or "Presentation")
         self.prs.core_properties.author = str(m.get("author") or self.brand.get("name") or "slide-maker")
         self.prs.core_properties.language = "fa-IR" if self.lang == "fa" else "en-US"
+
+    def apply_theme(self, key: str):
+        """Switch the active theme (used by style proposals to show several looks in one deck)."""
+        if key not in THEMES:
+            return
+        self.theme_key = key
+        self.theme = THEMES[key]
+        self.c = normalize_tokens(self.theme["colors"], self.theme)
+        self.dark = bool(self.theme.get("dark_slides"))
+        self.flat = bool(self.spec.get("meta", {}).get("flat", self.theme.get("flat", False)))
+        self.flat_radius = float(self.theme.get("radius", 0.05))
+
+    def hl(self, solid: bool = False, tone: str | None = None) -> dict:
+        """Highlight palette.
+
+        Default highlight = tinted surface + accent bar + filled accent chip. Full-fill is
+        reserved for ONE key element per slide (pass ``solid=True`` or ``"solid": true``).
+        ``tone`` selects the solid fill: primary (default), accent (secondary) or dark (hero_bg).
+        """
+        c = self.c
+        if solid:
+            if tone == "accent":
+                bg, ink = c["secondary"], c["secondary_ink"]
+                chip_bg, chip_ink = c.get("hero_bg", c["ink"]), c.get("hero_ink", c["surface"])
+                bar, accent = c.get("surface_alt", c["surface"]), ink
+            elif tone == "dark":
+                bg, ink = c.get("dark_bg", c["hero_bg"]), c.get("on_dark", c["hero_ink"])
+                chip_bg, chip_ink = c["secondary"], c["secondary_ink"]
+                bar, accent = c["secondary"], c["secondary"]
+            else:
+                bg, ink = c["primary"], c["primary_ink"]
+                chip_bg, chip_ink = c["secondary"], c["secondary_ink"]
+                bar, accent = c["secondary"], c["secondary"]
+            return {"bg": bg, "ink": ink, "muted": ink, "accent": accent, "chip_bg": chip_bg,
+                    "chip_ink": chip_ink, "bar": bar, "line": None, "solid": True}
+        bg = c.get("highlight_bg") or c.get("primary_tint") or c["surface"]
+        return {"bg": bg, "ink": c["ink"], "muted": c["muted"], "accent": c["primary"],
+                "chip_bg": c["primary"], "chip_ink": c["primary_ink"], "bar": c["primary"],
+                "line": c.get("line"), "solid": False}
 
     # -------------------------------------------------------------- geometry helpers
     def x_start(self, w: float) -> float:
@@ -358,6 +476,8 @@ class Deck:
             shp.name = name
         if kind == "round":
             rad = 0.14 if radius is None else radius
+            if self.flat:
+                rad = min(rad, self.flat_radius)
             try:
                 shp.adjustments[0] = max(0.0, min(0.5, rad / max(0.02, min(w, h))))
             except Exception:
@@ -395,7 +515,7 @@ class Deck:
                     clr = ln.find(qn("a:solidFill"))
                     if clr is not None:
                         _alpha_el(clr.find(qn("a:srgbClr")), line_alpha)
-        if shadow:
+        if shadow and not self.flat:
             _apply_shadow(shp, **shadow)
         return shp
 
@@ -438,6 +558,7 @@ class Deck:
                 rr.setdefault("weight", p["weight"])
                 rr.setdefault("color", p["color"])
                 rr.setdefault("alpha", p.get("alpha"))
+                rr.setdefault("face", p.get("face", "body"))
                 if not rr.get("script"):
                     t = rr["text"]
                     rr["script"] = "fa" if has_fa(t) else ("latin" if has_latin(t) or any(ch.isdigit() for ch in t) else default_script)
@@ -455,7 +576,7 @@ class Deck:
                     lines = 1
                     cur = 0.0
                     for rr in runs:
-                        f = _pil_font(rr["script"] if rr["script"] in ("fa", "latin") else "fa", norm_weight(rr["weight"]), max(8, int(round(rr["size"] * scale))))
+                        f = _pil_font(rr["script"] if rr["script"] in ("fa", "latin") else "fa", norm_weight(rr["weight"]), max(8, int(round(rr["size"] * scale))), rr.get("face", "body"))
                         for si, seg in enumerate(str(rr["text"]).split("\n")):
                             if si > 0:
                                 lines += 1
@@ -480,7 +601,7 @@ class Deck:
                 width = 0.0
                 for p in norm:
                     for rr in run_spec(p):
-                        f = _pil_font(rr["script"] if rr["script"] in ("fa", "latin") else "fa", norm_weight(rr["weight"]), max(8, int(round(rr["size"] * scale))))
+                        f = _pil_font(rr["script"] if rr["script"] in ("fa", "latin") else "fa", norm_weight(rr["weight"]), max(8, int(round(rr["size"] * scale))), rr.get("face", "body"))
                         width += f.getlength(str(rr["text"]).replace("\n", " ")) * 1.02
                 if width <= avail_w:
                     break
@@ -525,7 +646,18 @@ class Deck:
                 f = run.font
                 script_name = rr["script"] if rr["script"] in ("fa", "latin") else "fa"
                 wt = norm_weight(rr["weight"])
-                fam, is_bold = (FA_FONTS if script_name == "fa" else LATIN_FONTS).get(wt, ("Vazirmatn", False) if script_name == "fa" else ("Poppins", False))
+                face = rr.get("face", "body")
+                if face == "display":
+                    fam, is_bold = (FA_DISPLAY_FONTS if script_name == "fa" else LATIN_DISPLAY_FONTS).get(
+                        wt, ("Estedad Display" if script_name == "fa" else "Fraunces Display", script_name == "fa"))
+                elif face == "serif":
+                    if script_name == "latin":
+                        fam, is_bold = LATIN_DISPLAY_FONTS.get(wt, ("Fraunces Display", False))
+                    else:
+                        fam, is_bold = FA_FONTS.get(wt, ("Vazirmatn", False))
+                else:
+                    fam, is_bold = (FA_FONTS if script_name == "fa" else LATIN_FONTS).get(
+                        wt, ("Vazirmatn", False) if script_name == "fa" else ("Poppins", False))
                 f.size = Pt(round(rr["size"] * scale, 1))
                 f.name = fam
                 f.bold = is_bold
@@ -537,7 +669,8 @@ class Deck:
                     if sf is not None:
                         _alpha_el(sf.find(qn("a:srgbClr")), float(rr["alpha"]))
                 cs = etree.SubElement(rPr, qn("a:cs"))
-                cs.set("typeface", FA_FONTS[wt][0] if wt in FA_FONTS else "Vazirmatn")
+                cs_fam = (FA_DISPLAY_FONTS if face == "display" else FA_FONTS).get(wt, (FA_DISPLAY_FONTS["bold"][0] if face == "display" else "Vazirmatn", script_name == "fa"))[0]
+                cs.set("typeface", cs_fam)
                 if rr.get("spacing"):
                     rPr.set("spc", str(int(rr["spacing"] * 100)))
         return tb
@@ -570,6 +703,8 @@ class Deck:
                 pic.crop_bottom = total * (1 - fy)
         except Exception:
             pass
+        if self.flat and geom != "circle" and radius > self.flat_radius:
+            radius = self.flat_radius
         spPr = pic._element.spPr
         prstGeom = spPr.find(qn("a:prstGeom"))
         if prstGeom is not None and (geom == "circle" or radius > 0):
@@ -588,7 +723,7 @@ class Deck:
                 xfrm.set("flipH", "1")
             if flip_v:
                 xfrm.set("flipV", "1")
-        if shadow:
+        if shadow and not self.flat:
             _apply_shadow(pic, **shadow)
         return pic
 
@@ -612,6 +747,15 @@ class Deck:
             if not p.is_absolute():
                 p = (self.base_dir / p).resolve()
             if p.exists():
+                if spec.get("duotone"):
+                    duo = spec["duotone"]
+                    dk, lt = (duo if isinstance(duo, (list, tuple)) and len(duo) == 2
+                              else (self.c.get("dark_bg", self.c["hero_bg"]), self.c.get("secondary")))
+                    try:
+                        p = images.duotone(p, hx(dk), hx(lt))
+                        return Visual(p, False, "", alt_text)
+                    except Exception:
+                        pass
                 return Visual(p, False, "", alt_text)
         if spec.get("query") and prefer_photo:
             cache_key = spec.get("cache_key")
@@ -624,8 +768,22 @@ class Deck:
                 credit = photo.credit_line()
                 if credit and credit not in self.credits:
                     self.credits.append(credit)
-                return Visual(Path(photo.path), False, credit, alt_text)
-        style = spec.get("art") or self.theme.get("art", "mesh")
+                ppath = Path(photo.path)
+                if spec.get("duotone") or self.theme.get("duotone_photos"):
+                    duo = spec.get("duotone")
+                    if isinstance(duo, (list, tuple)) and len(duo) == 2:
+                        dk, lt = duo
+                    else:
+                        dk, lt = self.c.get("dark_bg", self.c["hero_bg"]), self.c.get("secondary")
+                    try:
+                        ppath = images.duotone(ppath, hx(dk), hx(lt))
+                    except Exception:
+                        pass
+                return Visual(ppath, False, credit, alt_text)
+        style = spec.get("art") or self.art_default
+        if self.flat and style in getattr(art, "GRADIENT", set()):
+            # flat editorial decks never draw gradient/blob artwork
+            style = "paper" if self.art_default in getattr(art, "GRADIENT", set()) else self.art_default
         colors = spec.get("colors") or self.c["art_colors"]
         seed = int(spec.get("seed", 1 + self.visual_seed))
         self.visual_seed += 1
@@ -656,16 +814,18 @@ class Deck:
         return shapes.add_group_shape()
 
     # -------------------------------------------------------------- chrome
-    def chrome(self, slide, spec: dict, idx: int, total: int, hero: bool = False):
+    def chrome(self, slide, spec: dict, idx: int, total: int, hero: bool = False,
+               ink: str | None = None, muted: str | None = None, mark: str | None = None,
+               progress: str | None = None):
         c = self.c
-        ink = c["hero_ink"] if hero else c["ink"]
-        muted = c["hero_muted"] if hero else c["muted"]
+        ink = ink or (c["hero_ink"] if hero else c["ink"])
+        muted = muted or (c["hero_muted"] if hero else c["muted"])
         brand = self.brand.get("name") or ""
         # persistent morphing mark
         ms = 0.46 if hero else 0.24
         my = 0.44 if hero else 0.50
         mx = self.x_start(ms)
-        self.add_shape(slide.shapes, "round", mx, my, ms, ms, fill=c["secondary"] if hero else c["primary"],
+        self.add_shape(slide.shapes, "round", mx, my, ms, ms, fill=mark or (c["secondary"] if hero else c["primary"]),
                        radius=0.07 if not hero else 0.12, name="!!mark")
         if brand:
             bx = mx + ms + 0.14 if not self.rtl else mx - 0.14 - 4.0
@@ -690,39 +850,160 @@ class Deck:
         # progress track + morphing progress bar
         ty, th = 7.235, 0.04
         tx = self.x_start(CW)
-        self.add_shape(slide.shapes, "rect", tx, ty, CW, th, fill=(c["hero_ink"] if hero else c["ink"]), alpha=12 if hero else 8, name="progress-track")
+        self.add_shape(slide.shapes, "rect", tx, ty, CW, th, fill=ink, alpha=12 if hero else 8, name="progress-track")
         pw = max(0.18, CW * (idx + 1) / max(1, total))
         px = self.x_start(pw)
-        self.add_shape(slide.shapes, "rect", px, ty, pw, th, fill=c["secondary"] if hero else c["primary"], name="!!progress")
+        self.add_shape(slide.shapes, "rect", px, ty, pw, th, fill=progress or (mark if mark else (c["secondary"] if hero else c["primary"])), name="!!progress")
         if hero and spec.get("art_credit"):
             pass
 
     def header(self, slide, spec: dict, idx: int, total: int) -> float:
-        """Draw chrome + eyebrow/title/lede. Returns the y where content can start."""
-        self.chrome(slide, spec, idx, total, hero=False)
+        """Draw chrome + eyebrow/title/lede. Returns the y where content can start.
+
+        ``header_style`` variants (per slide via ``header`` / ``header_style`` or deck-wide
+        via ``meta.header_style``): standard | split | centered | overlay | none.
+        Titles use the display face (Estedad Display for Persian, Fraunces for Latin).
+        """
         c = self.c
-        y = 0.98
+        style = str(spec.get("header") or spec.get("header_style") or self.header_style or "standard").lower()
         eyebrow = spec.get("eyebrow")
-        if eyebrow:
-            self.add_text(slide.shapes, self.x_start(10.0), y, 10.0, 0.3, [{"text": eyebrow, "size": 10.5, "weight": "semibold",
-                          "color": c["primary"], "align": "start", "line": 1.0}], fit=False)
-            y += 0.3
         title = spec.get("title", "")
-        if title not in ("", None):
-            if isinstance(title, list):
-                paras = [{"runs": title, "size": 31, "weight": "extrabold", "color": c["ink"], "line": 1.14}]
-            else:
-                paras = [{"text": title, "size": 31, "weight": "extrabold", "color": c["ink"], "line": 1.14}]
-            tb = self.add_text(slide.shapes, self.x_start(CW), y, CW, 0.92, paras, fit=True, name="Title")
-            self.a(tb, "float", 60, 440)
-            y += 1.0
         lede = spec.get("lede")
+        has_title = title not in ("", None)
+        t_effect = spec.get("title_effect") or "float"
+        plain_title = _plain_title(title) if has_title else ""
+
+        def title_paras(size, color, align="start", line=1.12):
+            base = {"size": size, "weight": "extrabold", "color": color, "line": line,
+                    "face": "display", "align": align}
+            if isinstance(title, list):
+                return [{"runs": title, **base}]
+            return [{"text": str(title), **base}]
+
+        def title_h(size, width, line=1.12):
+            # estimate with body face metrics: display-face advances under-measure shaped Persian
+            n = estimate_lines(plain_title, size, max(1.0, width), "extrabold") if plain_title else 1
+            return max(0.46, n * size * line / 72 + 0.12)
+
+        def lede_h(size, width):
+            if not lede:
+                return 0.0
+            n = estimate_lines(str(lede), size, max(1.0, width), "regular")
+            return max(0.3, n * size * 1.45 / 72 + 0.08)
+
+        if style == "none" or (not has_title and not eyebrow and not lede):
+            self.chrome(slide, spec, idx, total, hero=False)
+            return 0.96
+
+        if style == "overlay":
+            size = float(spec.get("title_size") or 31)
+            th = title_h(size, CW - 0.5)
+            lh = lede_h(13.2, min(CW - 0.5, 9.4))
+            band_y, band_h = 0.86, 0.34 + (0.3 if eyebrow else 0) + th + (lh + 0.04 if lede else 0) + 0.2
+            self.add_shape(slide.shapes, "rect", 0, band_y, W, band_h, fill=c.get("dark_bg", c["hero_bg"]), name="header-band")
+            bar_x = 0.0 if not self.rtl else W - 0.16
+            self.add_shape(slide.shapes, "rect", bar_x, band_y, 0.16, band_h, fill=c["secondary"], name="header-rule")
+            self.chrome(slide, spec, idx, total, hero=True)
+            y = band_y + 0.2
+            if eyebrow:
+                eb = self.add_text(slide.shapes, self.x_start(CW), y, CW, 0.28,
+                                   [{"text": str(eyebrow), "size": 10.5, "weight": "semibold", "color": c["secondary"],
+                                     "align": "start", "line": 1.0}], fit=False)
+                self.a(eb, "fade", 30, 260)
+                y += 0.3
+            if has_title:
+                tb = self.add_text(slide.shapes, self.x_start(CW), y, CW, th, title_paras(size, c["hero_ink"]),
+                                   fit=True, min_scale=0.6, name="Title")
+                self.a(tb, t_effect, 50, 460)
+                y += th
+            if lede:
+                lb = self.add_text(slide.shapes, self.x_start(min(CW, 9.4)), y + 0.02, min(CW, 9.4), lh,
+                                   [{"text": str(lede), "size": 13.2, "weight": "regular", "color": c["hero_muted"],
+                                     "line": 1.45, "alpha": 94}], fit=True, min_scale=0.75, name="Lede")
+                self.a(lb, "fade", 50, 300)
+            return band_y + band_h + 0.16
+
+        self.chrome(slide, spec, idx, total, hero=False)
+
+        if style == "split":
+            tw = min(CW * 0.58, 7.25)
+            gap = 0.6
+            cw2 = CW - tw - gap
+            size = float(spec.get("title_size") or 33)
+            th = title_h(size, tw)
+            y = 1.02
+            tb = self.add_text(slide.shapes, self.x_start(tw), y, tw, th, title_paras(size, c["ink"]),
+                               fit=True, min_scale=0.62, name="Title")
+            self.a(tb, t_effect, 50, 460)
+            # side column at the reading end: accent rule + eyebrow + lede
+            sx = self.x_end(cw2)
+            sy = 1.08
+            self.add_shape(slide.shapes, "rect", sx if not self.rtl else sx + cw2 - 0.52, sy, 0.52, 0.06, fill=c["secondary"], name="header-rule")
+            sy += 0.18
+            if eyebrow:
+                eb = self.add_text(slide.shapes, sx, sy, cw2, 0.3,
+                                   [{"text": str(eyebrow), "size": 10.5, "weight": "semibold", "color": c["primary"],
+                                     "align": "start", "line": 1.05}], fit=True, min_scale=0.8, name="Eyebrow")
+                self.a(eb, "fade", 30, 260)
+                sy += 0.34
+            if lede:
+                lh = lede_h(13.2, cw2)
+                lb = self.add_text(slide.shapes, sx, sy, cw2, lh,
+                                   [{"text": str(lede), "size": 13.2, "weight": "regular", "color": c["muted"],
+                                     "line": 1.45}], fit=True, min_scale=0.72, name="Lede")
+                self.a(lb, "fade", 50, 320)
+                sy += lh
+            return max(y + th, sy) + 0.16
+
+        if style == "centered":
+            size = float(spec.get("title_size") or 31)
+            tw = min(CW, 10.6)
+            th = title_h(size, tw)
+            lh = lede_h(13.4, min(CW, 8.6))
+            y = 0.98
+            if eyebrow:
+                eb = self.add_text(slide.shapes, (W - tw) / 2, y, tw, 0.3,
+                                   [{"text": str(eyebrow), "size": 10.5, "weight": "semibold", "color": c["primary"],
+                                     "align": "center", "line": 1.0}], fit=False)
+                self.a(eb, "fade", 30, 260)
+                y += 0.32
+            if has_title:
+                tb = self.add_text(slide.shapes, (W - tw) / 2, y, tw, th, title_paras(size, c["ink"], "center"),
+                                   fit=True, min_scale=0.62, name="Title")
+                self.a(tb, t_effect, 50, 460)
+                y += th + 0.02
+            if lede:
+                lw = min(CW, 8.6)
+                lb = self.add_text(slide.shapes, (W - lw) / 2, y, lw, lh,
+                                   [{"text": str(lede), "size": 13.4, "weight": "regular", "color": c["muted"],
+                                     "align": "center", "line": 1.45}], fit=True, min_scale=0.75, name="Lede")
+                self.a(lb, "fade", 50, 320)
+                y += lh
+            return y + 0.18
+
+        # standard
+        y = 0.96
+        if eyebrow:
+            eb = self.add_text(slide.shapes, self.x_start(10.0), y, 10.0, 0.3,
+                               [{"text": str(eyebrow), "size": 10.5, "weight": "semibold", "color": c["primary"],
+                                 "align": "start", "line": 1.0}], fit=True, min_scale=0.8, name="Eyebrow")
+            self.a(eb, "fade", 20, 240)
+            y += 0.3
+        if has_title:
+            size = float(spec.get("title_size") or 31)
+            th = title_h(size, CW)
+            tb = self.add_text(slide.shapes, self.x_start(CW), y, CW, th, title_paras(size, c["ink"]),
+                               fit=True, min_scale=0.62, name="Title")
+            self.a(tb, t_effect, 60, 450)
+            y += th + 0.02
         if lede:
-            lb = self.add_text(slide.shapes, self.x_start(min(CW, 9.6)), y + 0.04, min(CW, 9.6), 0.56,
-                               [{"text": lede, "size": 13.5, "weight": "regular", "color": c["muted"], "line": 1.45}], fit=True, name="Lede")
-            self.a(lb, "fade", 50, 320)
-            y += 0.66
-        return y + 0.14
+            lh = lede_h(13.4, min(CW, 9.6))
+            lb = self.add_text(slide.shapes, self.x_start(min(CW, 9.6)), y, min(CW, 9.6), lh,
+                               [{"text": str(lede), "size": 13.4, "weight": "regular", "color": c["muted"],
+                                 "line": 1.45}], fit=True, min_scale=0.75, name="Lede")
+            self.a(lb, "fade", 50, 300)
+            y += lh
+        return y + 0.12
 
     # -------------------------------------------------------------- charts
     def add_chart(self, shapes, x: float, y: float, w: float, h: float, cspec: dict, name: str = "Chart"):
@@ -1233,10 +1514,7 @@ class Deck:
             self.cur_spec = spec
             # per-slide theme override (used by style proposals to show several looks in one deck)
             if spec.get("theme") and spec["theme"] in THEMES and spec["theme"] != self.theme_key:
-                self.theme_key = spec["theme"]
-                self.theme = THEMES[self.theme_key]
-                self.c = self.theme["colors"]
-                self.dark = bool(self.theme.get("dark_slides"))
+                self.apply_theme(spec["theme"])
             if spec.get("section"):
                 self.cur_section = str(spec["section"])
             layout = spec.get("layout", "cards")

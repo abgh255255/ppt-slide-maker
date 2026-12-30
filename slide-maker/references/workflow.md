@@ -8,6 +8,7 @@ pick layouts, run the style gate, build, QA and deliver.
 ```bash
 python scripts/setup_fonts.py            # once per machine / after font updates
 python scripts/build_deck.py --list-themes
+python scripts/list_layouts.py
 python scripts/propose_styles.py --list-kinds
 python scripts/theme_audit.py --quiet    # WCAG contrast of the bundled theme pairs
 ```
@@ -99,25 +100,37 @@ Add a photo query only when you can describe a concrete scene in 2-4 English wor
 ("modern office finance", "solar farm sunset", "pottery workshop hands"). Abstract
 topics (growth, trust, strategy) look generic as stock photos — use procedural art.
 
-## 2. Style gate (proposals)
+## 2. Style gate (proposals) and layout menu
+
+### Style proposals
 
 ```bash
 python scripts/propose_styles.py --brief brief.json --out-dir out/proposals
 ```
 
 Brief fields: `title`, `subtitle`, `kind` (drives the 3 theme picks), `language`,
-`brand: {name}`, `meta: [{label, value}]`, `_base_dir`. The script builds one cover
-slide per candidate theme (using the user's real title, so they see their own content),
-renders it through PowerPoint, and composes `style_proposals.png`: three covers with
-theme name, best-for line, palette swatches (hero bg, primary, secondary, accent,
-surface) and art style. `proposals.json` contains keys, names, palettes and Persian
-mood/use notes.
+`brand: {name}`, `meta: [{label, value}]`, `_base_dir`. `pick_themes` spreads the three
+candidates across visual families (warm editorial, Swiss flat, dark night, organic…).
+The script builds **three slides per candidate theme** from the brief's real content —
+a cover, a `cards` sample and a full-bleed `manifesto` sample — using the real theme
+layouts, art style and display fonts, renders them through PowerPoint, and composes
+`style_proposals.png`: one column per direction with a moodboard (generated art panel +
+colour cards + type specimen), the three slide thumbnails, theme name, best-for line,
+palette hex swatches and rationale. `proposals.json` contains keys, names, palettes,
+moodboard paths and Persian mood/use notes.
+
+For an original art direction (no preset theme fits), propose 3 **art concepts** built
+the same way — moodboard + 2 sample slides + colour cards + rationale — and build the
+chosen concept with the `custom` layout or a new audited theme entry.
 
 How to present the gate:
 
 - Show `style_proposals.png` (attach it / open it) and name the three options in one
   short line each: palette, mood, what it signals. Mention the `style_proposals.pptx`
-  is clickable if they want to see each in full screen.
+  is clickable if they want to see each in full screen. The gate previews the
+  *system*, not just the palette — never let a generic proposal through.
+- If the user rejects a direction as generic, fix layouts/tokens (not copy) and
+  re-run the gate.
 - Ask them to reply with a number (or "۱ با هیروی ۲" style mixes). If they say "you
   choose", pick the best fit for kind/audience and continue without waiting.
 - If the user already named a theme, gave a brand palette, or said "just build it",
@@ -125,7 +138,43 @@ How to present the gate:
 - With `--no-render` (or no PowerPoint) the script writes palette cards instead of
   renders — usable, but flat; prefer rendering.
 
+### Layout menu
+
+In the same stop, show the layout catalogue so the user chooses the slide shapes:
+
+```bash
+python scripts/list_layouts.py            # 37 layouts: key + one-line use, grouped core/pattern/editorial/custom
+python scripts/list_layouts.py --keys     # compact key list
+```
+
+How to present it:
+
+- Translate the grouped list into the user's language and cut it to the layouts that
+  fit this content (usually 8-14 of the 37), with a one-line use each.
+- Add your recommendation: "for each part I suggest …". The user can accept, swap one
+  layout, or name a specific layout for a specific slide.
+- If the user already named layouts or said "just build it", skip the menu.
+- When the picked layout cannot hold the content (copy budgets in
+  `spec-schema.md`), say what will change (shorter copy, fewer items, or a partner
+  layout) before you build.
+
 ## 3. Author `deck.json`
+
+**Markdown shortcut.** If the user hands you an outline, talk notes or Markdown, start
+with `md_to_deck.py` (inspired by Slidev / slides / frontend-slides):
+
+```bash
+python scripts/md_to_deck.py talk.md -o out/talk/deck.json --theme terracotta
+```
+
+It reads optional deck frontmatter (`title, author, language, theme, header_style`),
+splits slides on `---`, accepts per-slide frontmatter (`layout, eyebrow, section, tone,
+highlight`), `<!-- comments -->` as speaker notes, `#` headings, `-`/`1.` lists (split
+`**Title** — text` into `{title, text}`), and `>` pull quotes. Without an explicit
+`layout` it infers cover / statement / steps / cards / features / split. Inspect the
+output `deck.json`, then upgrade slides to richer layouts (compare, manifesto, bento,
+custom …) as the content deserves — the Markdown file is a starting point, not a
+constraint.
 
 Start from the closest example and adapt: `examples/strategy-fa/deck.json` (Persian
 business report, 16 slides, uses the 15 core layouts),
@@ -134,6 +183,12 @@ business report, 16 slides, uses the 15 core layouts),
 RTL Persian and LTR English; cover + all 12 pattern layouts + 3 chart stories with
 highlight, callout, stacked and scatter charts). Browse
 `references/slide-patterns.md` when the idea is not an obvious fit for a core layout.
+The golden 10-slide Persian RTL set lives in
+`examples/formative-fa/{terracotta,swiss-red,ink-chartreuse}.json` — three art
+directions over one content deck (editorial, Swiss, ink night) with speaker notes and
+sources; built demos and contact sheets are in the repo under
+`demos/formative-assessment-*.pptx` and `docs/preview-formative-*.jpg`. Use them as the
+reference for tone, flat themes, editorial layouts and `header_style`.
 
 Order of writing: meta + brand → slides one by one top to bottom, each with `layout`,
 `section` (on the first slide of a part, or per slide), `eyebrow`, `title`, content,
@@ -177,9 +232,22 @@ python scripts/render_qa.py out/deck.pptx --dpi 110 --cols 4 --thumb-width 560
 ```
 
 Artifacts in `out/deck_qa/`: `deck.pdf`, `slide-01.png`…, `contact_sheet.png`,
-`inspect.json`, `inspect_summary.txt`, `static_validation.json`. `inspect_summary.txt`
-prints per slide: shape count, entrance-effect count, transition name and EntryEffect id,
-plus the static validation summary (errors / warnings / notes).
+`inspect.json`, `inspect_summary.txt`, `static_validation.json`, `design_score.json`.
+`inspect_summary.txt` prints per slide: shape count, entrance-effect count, transition
+name and EntryEffect id, the static validation summary (errors / warnings / notes) and
+the design score summary. `render_qa.py` runs validation and the 5-axis design rubric
+automatically; the deck must reach **overall ≥ 4.0** (hierarchy, composition, colour,
+typography, originality; any axis below 4 is flagged "improve").
+
+Rehearsal pacing (optional but recommended for talks):
+
+```bash
+python scripts/pacing.py out/deck.json --target-min 15
+```
+
+Prints words, estimated seconds and cumulative clock per slide from `notes`
+(default 135 wpm, `--wpm` to change), flags missing notes and slides > 1.6× the average,
+and checks a time budget (`--out pacing.json` for a machine-readable copy).
 
 QA order that catches most issues fast:
 
@@ -195,7 +263,11 @@ QA order that catches most issues fast:
    matrix, roadmap, waterfall, kpi, funnel, cycle, plus cover and closing. In RTL
    decks inspect the mirrored axes/bars/cards explicitly (see the RTL section of
    `qa-checklist.md`). Check each against `qa-checklist.md`.
-6. Fix and re-render. Two or three passes is normal. Keep the fixes minimal: usually
+6. Design score: `OVERALL ≥ 4.0 PASS`; if an axis is below 4, redesign that aspect
+   (hierarchy → cut copy/one focal point; composition → change layout/balance; colour →
+   check ratios/highlight restraint; typography → fewer sizes, display face for
+   headlines; originality → break the repeated card grid, use editorial layouts).
+7. Fix and re-render. Two or three passes is normal. Keep the fixes minimal: usually
    shortening copy in the spec, occasionally a layout code fix (widths, spacing, RTL
    order) that benefits all future decks.
 
@@ -206,9 +278,9 @@ If a deck already exists and only the copy changed, skip the rebuild: edit with
 
 Deliver in the user's language, concise:
 
-- The `.pptx` path (and optionally the PDF + `contact_sheet.png`).
+- The `.pptx` path (and optionally the PDF + `contact_sheet.png` + `design_score.json`).
 - 3-6 lines: slide count, theme, what's inside (sections), motion (Morph + entrance),
-  image credits if any.
+  estimated talk time if pacing was run, image credits if any.
 - One line on editing: install bundled fonts (`setup_fonts.py` or `assets/fonts/`),
   keep the `!!` names if editing Morph objects, duplicate slides instead of adding
   blank ones.

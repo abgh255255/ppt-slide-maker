@@ -275,7 +275,146 @@ def grid(colors: Sequence, w: int = 1600, h: int = 900, seed: int = 0) -> Path:
     return _finish(arr, _path("grid", colors, w, h, seed), seed=seed, noise=1.6)
 
 
-STYLES = {"mesh": mesh, "girih": girih, "rings": rings, "waves": waves, "blocks": blocks, "grid": grid}
+def paper(colors: Sequence, w: int = 1600, h: int = 900, seed: int = 0) -> Path:
+    """Flat editorial paper: no gradient blobs. Fine grain, hairline column rules
+    and a few geometric marks in the editorial palette.
+    colors: [paper, ink, accent1, accent2, light]."""
+    cols = list(map(_rgb, colors)) + [_rgb("#F4EFE4")] * 5
+    base, dark, a1, a2, light = cols[:5]
+    arr = np.empty((h, w, 3), dtype=np.float32)
+    arr[:] = np.array(base, dtype=np.float32)
+    rng = np.random.default_rng(seed + 17)
+    yy = np.mgrid[0:h, 0:w][0].astype(np.float32) / max(1, h - 1)
+    arr *= (1 - 0.05 * yy)[..., None]
+    lay, d = _layer(w, h, 2)
+    W, H = w * 2, h * 2
+    u = min(W, H)
+    # hairline column rules (editorial grid)
+    for i in range(1, 6):
+        x = int(W * i / 6)
+        d.line([(x, 0), (x, H)], fill=light + (16,), width=2)
+    # baseline rule
+    d.line([(int(W * 0.05), int(H * 0.88)), (int(W * 0.95), int(H * 0.88))], fill=light + (40,), width=3)
+    # flat geometric marks on the media side (alternates with seed)
+    right = bool(seed % 2)
+    gx = int(W * (0.72 if right else 0.28))
+    cy = int(H * 0.44)
+    r = int(u * 0.30)
+    d.ellipse([gx - r, cy - r, gx + r, cy + r], outline=a1 + (150,), width=10)
+    d.arc([gx - int(r * 1.55), cy - int(r * 1.55), gx + int(r * 1.55), cy + int(r * 1.55)],
+          start=205, end=335, fill=a2 + (120,), width=8)
+    s = int(u * 0.05)
+    d.rectangle([gx - s, cy - s, gx + s, cy + s], fill=a1 + (215,))
+    arr = _comp(arr, lay, blur=0.0)
+    arr = arr + rng.normal(0, 3.2, (h, w, 1)).astype(np.float32)
+    return _finish(arr, _path("paper", colors, w, h, seed), seed=seed, noise=0.6)
+
+
+def _paper_base(light, whiten: float = 0.45):
+    light = _rgb(light)
+    if sum(light) < 420:  # light colour was actually dark: use warm paper instead
+        return np.array([244, 239, 228], dtype=np.float32)
+    return np.array(_lerp(light, (255, 255, 255), whiten), dtype=np.float32)
+
+
+def poster(colors: Sequence, w: int = 1600, h: int = 900, seed: int = 0) -> Path:
+    """Flat risograph / editorial poster: bold geometric shapes, hairlines, grain.
+
+    No gradients — safe for flat editorial themes. colors: [ink, dark, accent1, accent2, light]."""
+    cols = list(map(_rgb, colors)) + [_rgb("#171512")] * 5
+    dark, mid, a1, a2, light = cols[:5]
+    arr = np.empty((h, w, 3), dtype=np.float32)
+    arr[:] = _paper_base(light)
+    rng = np.random.default_rng(seed + 5)
+    lay, d = _layer(w, h, 2)
+    W, H = w * 2, h * 2
+    variant = seed % 3
+    cx, cy = int(W * (0.68 if variant != 1 else 0.34)), int(H * (0.46 if variant != 2 else 0.56))
+    r = int(min(W, H) * 0.34)
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=a1 + (238,))
+    d.pieslice([cx - r, cy - r, cx + r, cy + r], start=180 if variant else 90, end=270 if variant else 180, fill=dark + (246,))
+    by = int(H * (0.74 if variant != 2 else 0.22))
+    d.rectangle([int(W * 0.06), by, int(W * 0.94), by + int(H * 0.042)], fill=a2 + (235,))
+    r2 = int(min(W, H) * 0.115)
+    ox, oy = int(W * (0.18 if variant != 1 else 0.82)), int(H * (0.24 if variant != 2 else 0.76))
+    d.ellipse([ox - r2, oy - r2, ox + r2, oy + r2], fill=a2 + (230,))
+    for i in range(1, 12):
+        x = int(W * i / 12)
+        d.line([(x, 0), (x, H)], fill=dark + (18,), width=2)
+    for i in range(14):
+        x0 = int(W * 0.08 + i * W * 0.03)
+        d.rectangle([x0, int(H * 0.87), x0 + 7, int(H * 0.892)], fill=dark + (130,))
+    arr = _comp(arr, lay, blur=0.0)
+    arr += rng.normal(0, 3.0, (h, w, 1)).astype(np.float32)
+    return _finish(arr, _path("poster", colors, w, h, seed), seed=seed, noise=1.1)
+
+
+def halftone(colors: Sequence, w: int = 1600, h: int = 900, seed: int = 0) -> Path:
+    """Duotone halftone dot field + one solid accent band (print / risograph feel)."""
+    cols = list(map(_rgb, colors)) + [_rgb("#171512")] * 5
+    dark, mid, a1, a2, light = cols[:5]
+    arr = np.empty((h, w, 3), dtype=np.float32)
+    arr[:] = _paper_base(light)
+    lay, d = _layer(w, h, 2)
+    W, H = w * 2, h * 2
+    variant = seed % 3
+    cell = max(26, int(W / 44))
+    fx, fy = ((0.66, 0.42), (0.30, 0.58), (0.55, 0.18))[variant]
+    maxr = float(np.hypot(max(fx, 1 - fx), max(fy, 1 - fy)))
+    for gy in range(cell // 2, H, cell):
+        for gx in range(cell // 2, W, cell):
+            t = 1.0 - min(1.0, np.hypot(gx / W - fx, gy / H - fy) / (maxr * 0.95))
+            rad = (cell * 0.46) * (t ** 1.25)
+            if rad > 1.0:
+                d.ellipse([gx - rad, gy - rad, gx + rad, gy + rad], fill=dark + (232,))
+    if variant == 0:
+        d.rectangle([0, int(H * 0.10), int(W * 0.055), int(H * 0.70)], fill=a1 + (236,))
+    elif variant == 1:
+        d.rectangle([int(W * 0.945), int(H * 0.30), W, int(H * 0.90)], fill=a1 + (236,))
+        d.rectangle([0, int(H * 0.92), int(W * 0.30), H], fill=a2 + (232,))
+    else:
+        d.rectangle([int(W * 0.055), 0, int(W * 0.115), int(H * 0.38)], fill=a1 + (236,))
+        d.rectangle([int(W * 0.055), int(H * 0.80), int(W * 0.62), int(H * 0.845)], fill=a2 + (234,))
+    arr = _comp(arr, lay, blur=0.0)
+    return _finish(arr, _path("halftone", colors, w, h, seed), seed=seed, noise=1.4)
+
+
+def lines(colors: Sequence, w: int = 1600, h: int = 900, seed: int = 0) -> Path:
+    """Editorial contour-line artwork with one accent block — calm, technical, print-like."""
+    cols = list(map(_rgb, colors)) + [_rgb("#171512")] * 5
+    dark, mid, a1, a2, light = cols[:5]
+    arr = np.empty((h, w, 3), dtype=np.float32)
+    arr[:] = _paper_base(light)
+    lay, d = _layer(w, h, 2)
+    W, H = w * 2, h * 2
+    variant = seed % 3
+    n = 30
+    amp = H * (0.055 if variant == 0 else 0.085 if variant == 1 else 0.04)
+    freq = 2.2 if variant != 2 else 3.4
+    phase = 0.6 * (seed % 5)
+    for i in range(n):
+        base_y = H * (0.12 + 0.76 * i / (n - 1))
+        pts = []
+        for k in range(0, W + 1, max(4, W // 160)):
+            t = k / W
+            y = base_y + amp * math.sin(t * math.pi * freq + phase + i * 0.09) * (0.45 + 0.55 * math.sin(t * math.pi))
+            pts.append((k, y))
+        d.line(pts, fill=dark + (150 if i % 5 else 215,), width=3 if i % 5 else 5)
+    if variant == 0:
+        d.rectangle([int(W * 0.08), int(H * 0.66), int(W * 0.085) + int(W * 0.16), int(H * 0.66) + int(H * 0.05)], fill=a1 + (238,))
+    elif variant == 1:
+        d.rectangle([int(W * 0.74), int(H * 0.14), int(W * 0.92), int(H * 0.165)], fill=a1 + (238,))
+        d.rectangle([int(W * 0.74), int(H * 0.86), int(W * 0.92), int(H * 0.885)], fill=a2 + (232,))
+    else:
+        d.rectangle([0, 0, int(W * 0.028), H], fill=a1 + (236,))
+    arr = _comp(arr, lay, blur=0.0)
+    return _finish(arr, _path("lines", colors, w, h, seed), seed=seed, noise=1.2)
+
+
+STYLES = {"mesh": mesh, "girih": girih, "rings": rings, "waves": waves, "blocks": blocks, "grid": grid, "paper": paper,
+          "poster": poster, "halftone": halftone, "lines": lines}
+# gradient-based styles: flat editorial decks replace these with "paper"
+GRADIENT = {"mesh", "girih", "rings", "waves", "blocks", "grid"}
 
 
 def generate(style: str, colors: Sequence, w: int = 1600, h: int = 900, seed: int = 0) -> Path:

@@ -27,7 +27,9 @@ def _visual_spec(s: dict) -> dict | None:
     return None
 
 
-def _shadow(d, alpha: int = 22) -> dict:
+def _shadow(d, alpha: int = 22) -> dict | None:
+    if getattr(d, "flat", False):
+        return None
     return {"color": "#000000" if d.dark else hx(d.c["hero_bg"]),
             "alpha": alpha if d.dark else 9, "blur": 26, "dist": 8}
 
@@ -255,15 +257,21 @@ def lay_bento(d, slide, s, idx, total, hero):
 
     boxes = _grid(d, items, top, bottom, 4, 2, gap, default_span)
     for i, (it, x, y, w, h) in enumerate(boxes):
-        hl = bool(it.get("highlight")) or i == 0
+        hl = bool(it.get("highlight"))
+        solid = bool(it.get("solid") or (hl and s.get("solid_highlight")))
+        hp = d.hl(solid, it.get("tone")) if hl else None
         has_media = any(k in it for k in ("image", "art")) and bool(it.get("image") or it.get("art"))
-        bg = c["primary"] if hl else c["surface"]
-        ink = c["primary_ink"] if hl else c["ink"]
-        mut = (c["primary_ink"] if hl else c["muted"])
-        acc = c["secondary"] if hl else c["primary"]
+        bg = hp["bg"] if hl else c["surface"]
+        ink = hp["ink"] if hl else c["ink"]
+        mut = hp["muted"] if hl else c["muted"]
+        acc = hp["accent"] if hl else c["primary"]
         grp = d.group(slide.shapes)
         gs = grp.shapes
-        d.add_shape(gs, "round", x, y, w, h, fill=bg, radius=0.22, line=None if hl else c["line"], line_w=0.75, shadow=_shadow(d))
+        d.add_shape(gs, "round", x, y, w, h, fill=bg, radius=0.06 if d.flat else 0.22,
+                    line=None if solid else c["line"], line_w=0.75, shadow=_shadow(d))
+        if hl and not solid:
+            bx = x + w - 0.08 if d.rtl else x
+            d.add_shape(gs, "rect", bx, y, 0.08, h, fill=hp["bar"], name="bento-bar")
         if has_media:
             vis = _item_visual(d, it, w, h, seed=10 + i, alt=it.get("alt") or it.get("title"))
             d.add_picture(gs, vis.path, x, y, w, h, radius=0.22, alt=vis.alt)
@@ -281,9 +289,10 @@ def lay_bento(d, slide, s, idx, total, hero):
             chip = 0.34 if tight_h else 0.44
             if icon:
                 ix = x + pad if not d.rtl else x + w - pad - chip
-                chip_bg = c["secondary"] if (hl and not has_media) else (c["hero_ink"] if has_media else c["primary_tint"])
-                d.add_shape(gs, "round", ix, cy, chip, chip, fill=chip_bg, radius=0.11, alpha=100 if (hl and not has_media) else 18 if has_media else 100)
-                d.icon(gs, str(icon), ix + chip * 0.26, cy + chip * 0.26, chip * 0.48, c["secondary_ink"] if (hl and not has_media) else (c["hero_ink"] if has_media else c["primary"]))
+                chip_bg = (hp["chip_bg"] if hl else c["secondary"]) if not has_media else c["hero_ink"]
+                d.add_shape(gs, "round", ix, cy, chip, chip, fill=chip_bg, radius=0.11, alpha=100 if not has_media else 18)
+                chip_ink2 = (hp["chip_ink"] if hl else c["secondary_ink"]) if not has_media else c["hero_ink"]
+                d.icon(gs, str(icon), ix + chip * 0.26, cy + chip * 0.26, chip * 0.48, chip_ink2)
                 cy += chip + (0.06 if tight_h else 0.12)
             elif tag:
                 d.add_text(gs, x + pad, cy, inner_w, 0.22, [{"text": str(tag), "size": 9.5, "weight": "semibold", "color": acc, "align": "start", "line": 1.0}], fit=True, min_scale=0.8)
@@ -296,9 +305,10 @@ def lay_bento(d, slide, s, idx, total, hero):
             if icon:
                 chip = 0.56
                 ix = x + pad if not d.rtl else x + w - pad - chip
-                chip_bg = c["secondary"] if (hl and not has_media) else (c["hero_ink"] if has_media else c["primary_tint"])
-                d.add_shape(gs, "round", ix, cy, chip, chip, fill=chip_bg, radius=0.15, alpha=100 if (hl and not has_media) else 18 if has_media else 100)
-                d.icon(gs, str(icon), ix + chip * 0.26, cy + chip * 0.26, chip * 0.48, c["secondary_ink"] if (hl and not has_media) else (c["hero_ink"] if has_media else c["primary"]))
+                chip_bg = (hp["chip_bg"] if hl else c["secondary"]) if not has_media else c["hero_ink"]
+                d.add_shape(gs, "round", ix, cy, chip, chip, fill=chip_bg, radius=0.15, alpha=100 if not has_media else 18)
+                chip_ink2 = (hp["chip_ink"] if hl else c["secondary_ink"]) if not has_media else c["hero_ink"]
+                d.icon(gs, str(icon), ix + chip * 0.26, cy + chip * 0.26, chip * 0.48, chip_ink2)
                 cy += chip + 0.22
             elif tag:
                 d.add_text(gs, x + pad, cy, inner_w, 0.28, [{"text": str(tag), "size": 10, "weight": "semibold", "color": acc, "align": "start", "line": 1.0}], fit=True, min_scale=0.8)
@@ -318,9 +328,9 @@ def lay_bento(d, slide, s, idx, total, hero):
                 vsize = 34
                 vh = 0.66
             unit = str(it.get("unit") or "")
-            runs = [{"text": str(value), "size": vsize, "weight": "bold", "color": ink, "line": 1.0}]
+            runs = [{"text": str(value), "size": vsize, "weight": "bold", "color": ink, "line": 1.0, "face": "display"}]
             if unit:
-                runs.append({"text": (" " if unit not in ("?", "%", "?", "+") else "") + unit, "size": vsize * 0.5, "weight": "bold", "color": acc, "line": 1.0})
+                runs.append({"text": (" " if unit not in ("?", "%", "?", "+") else "") + unit, "size": vsize * 0.5, "weight": "bold", "color": acc, "line": 1.0, "face": "display"})
             d.add_text(gs, x + pad, cy, inner_w, vh, [{"runs": runs, "size": vsize, "weight": "bold", "color": ink, "align": "start", "line": 1.02}], anchor="middle", fit=True, min_scale=0.55, name="BentoValue")
             cy += vh + 0.01
         if title:
@@ -330,16 +340,16 @@ def lay_bento(d, slide, s, idx, total, hero):
             else:
                 ts = 21 if w >= 3.0 else 17.5
                 th = 0.74 if w >= 3.0 else 0.6
-            d.add_text(gs, x + pad, cy, inner_w, th, [{"text": str(title), "size": ts, "weight": "semibold", "color": ink, "align": "start", "line": 1.12 if tight else 1.2}], anchor="middle" if tight else "top", fit=True, min_scale=0.64, name="BentoTitle")
+            d.add_text(gs, x + pad, cy, inner_w, th, [{"text": str(title), "size": ts, "weight": "semibold", "color": ink, "align": "start", "line": 1.12 if tight else 1.2, "face": "body" if tight else "display"}], anchor="middle" if tight else "top", fit=True, min_scale=0.64, name="BentoTitle")
             cy += th + 0.01
         if text and y + h - pad - cy > 0.2:
             if tight:
-                tsz = 10.6 if tight_h else 11.4
+                tsz = 11.2 if tight_h else 11.8
                 tlh = 1.35 if tight_h else 1.42
             else:
-                tsz = 12.3 if w < 3.2 else 13.2
+                tsz = 12.4 if w < 3.2 else 13.2
                 tlh = 1.48
-            d.add_text(gs, x + pad, cy, inner_w, max(0.2, y + h - pad - cy), [{"text": str(text), "size": tsz, "weight": "regular", "color": mut, "alpha": 90, "align": "start", "line": tlh}], fit=True, min_scale=0.62, name="BentoBody")
+            d.add_text(gs, x + pad, cy, inner_w, max(0.2, y + h - pad - cy), [{"text": str(text), "size": tsz, "weight": "regular", "color": mut, "alpha": 90, "align": "start", "line": tlh}], fit=True, min_scale=0.82, name="BentoBody")
         d.a(grp, "float", 85, 440)
 
 
@@ -478,7 +488,7 @@ def lay_funnel(d, slide, s, idx, total, hero):
         frac = max(0.36, vals[i] / vmax)
         bw = fw * frac
         bx = cx - bw / 2
-        hl = bool(it.get("highlight", i == 0))
+        hl = bool(it.get("highlight"))
         fill = c["primary"] if hl else c["primary_tint"]
         ink = c["primary_ink"] if hl else c["ink"]
         grp = d.group(slide.shapes)
@@ -523,6 +533,7 @@ def lay_funnel(d, slide, s, idx, total, hero):
 
 # --------------------------------------------------------------------------- pyramid
 def lay_pyramid(d, slide, s, idx, total, hero):
+    """Tonal level stack with large display numerals (no tiny number chips)."""
     c = d.c
     top = max(d.header(slide, s, idx, total), 2.15)
     bottom = CONTENT_BOTTOM
@@ -531,72 +542,76 @@ def lay_pyramid(d, slide, s, idx, total, hero):
     if not n:
         return
     has_side = bool(s.get("insight")) or any(isinstance(it, dict) and (it.get("text") or it.get("desc")) for it in items)
-    gap = 0.28
+    gap = 0.3
     if has_side:
-        pw = CW * 0.47
+        pw = CW * 0.5
         sw = CW - pw - gap
         pos = d.slots([pw, sw], gap)
         (px, _), (sx, _) = pos
     else:
-        pw = CW * 0.64
+        pw = CW * 0.68
         px = d.x_start(CW) + (CW - pw) / 2
         sx = 0
-    rowgap = 0.11 if n <= 5 else 0.07
-    rh = min(0.98, (bottom - top - rowgap * (n - 1)) / n)
+    rowgap = 0.12 if n <= 5 else 0.08
+    rh = min(1.04, (bottom - top - rowgap * (n - 1)) / n)
     total_h = rh * n + rowgap * (n - 1)
     y0 = top + max(0.0, (bottom - top - total_h) / 2)
     cx = px + pw / 2
     for i, it in enumerate(items):
         if not isinstance(it, dict):
             it = {"label": str(it)}
-        frac = 0.48 + 0.52 * ((i + 0.0) / max(1, n - 1)) if n > 1 else 1.0
+        frac = 0.52 + 0.48 * ((i + 0.0) / max(1, n - 1)) if n > 1 else 1.0
         bw = pw * frac
         bx = cx - bw / 2
         y = y0 + i * (rh + rowgap)
-        hl = bool(it.get("highlight", i == 0))
-        fill = c["primary"] if hl else (c["primary_tint"] if i % 2 else c["bg_alt"])
+        hl = bool(it.get("highlight"))
+        fill = c["primary"] if hl else (c["primary_tint"] if i % 2 == 0 else c["bg_alt"])
         ink = c["primary_ink"] if hl else c["ink"]
+        mut = c["primary_ink"] if hl else c["primary"]
+        acc = c["secondary"] if hl else c["primary"]
         grp = d.group(slide.shapes)
         gs = grp.shapes
-        d.add_shape(gs, "round", bx, y, bw, rh, fill=fill, radius=0.15, line=None if hl else c["line"], line_w=0.75, shadow=_shadow(d))
-        # level number at reading start, label centered, optional value at reading end
+        d.add_shape(gs, "round", bx, y, bw, rh, fill=fill, radius=0.05 if d.flat else 0.14,
+                    line=None if hl else c["line"], line_w=0.75, shadow=_shadow(d))
+        # large display numeral at the reading start
+        nsize = 26 if rh >= 0.82 else 22
+        nx = bx + 0.18 if not d.rtl else bx + bw - 0.18 - 0.72
         num = str(it.get("num") or loc_num(pad2(i + 1, d.fa_digits), d.fa_digits))
-        d.add_shape(gs, "circle", bx + 0.14 if not d.rtl else bx + bw - 0.14 - 0.34, y + (rh - 0.34) / 2, 0.34, 0.34,
-                    fill=c["secondary"] if hl else c["surface"], line=None if hl else c["line"], line_w=0.5)
-        d.add_text(gs, bx + 0.14 if not d.rtl else bx + bw - 0.14 - 0.34, y + (rh - 0.34) / 2, 0.34, 0.34,
-                   [{"text": num, "size": 9.5, "weight": "bold", "color": c["secondary_ink"] if hl else c["primary"], "align": "center", "line": 1.0}],
-                   anchor="middle", fit=False)
+        d.add_text(gs, nx, y, 0.72, rh, [{"text": num, "size": nsize, "weight": "extrabold", "color": acc, "align": "start", "line": 1.0, "face": "display"}], anchor="middle", fit=False, name="PyramidNum")
         label = str(it.get("label") or it.get("title") or "")
         value = it.get("value")
         vw_ = 0.0
         if value not in (None, ""):
-            vw_ = min(1.05, max(0.52, bw * 0.27))
-            vx = bx + bw - 0.18 - vw_ if not d.rtl else bx + 0.18
-            d.add_text(gs, vx, y, vw_, rh, [{"text": str(value), "size": 13, "weight": "bold", "color": c["secondary"] if hl else c["primary"], "align": "end" if not d.rtl else "start", "line": 1.0}], anchor="middle", fit=True, min_scale=0.62)
-        lw = bw - 0.9 - vw_
-        lx = bx + 0.54 if not d.rtl else bx + 0.36 + vw_
-        d.add_text(gs, lx, y, max(0.4, lw), rh, [{"text": label, "size": 14.5 if n <= 5 else 13, "weight": "semibold", "color": ink, "align": "center", "line": 1.15}], anchor="middle", fit=True, min_scale=0.6, name="PyramidLabel")
+            vw_ = min(1.35, max(0.62, bw * 0.26))
+            vx = bx + bw - 0.2 - vw_ if not d.rtl else bx + 0.2
+            d.add_text(gs, vx, y, vw_, rh, [{"text": str(value), "size": 16.5, "weight": "bold", "color": acc, "align": "end" if not d.rtl else "start", "line": 1.0, "face": "display"}], anchor="middle", fit=True, min_scale=0.62)
+        lw = bw - 1.15 - vw_
+        lx = bx + 0.98 if not d.rtl else bx + 0.28 + vw_
+        d.add_text(gs, lx, y, max(0.4, lw), rh, [{"text": label, "size": 16.5 if n <= 5 else 14.5, "weight": "semibold", "color": ink, "align": "start", "line": 1.15}], anchor="middle", fit=True, min_scale=0.66, name="PyramidLabel")
         d.a(grp, "float", 80, 420)
     if has_side:
         if s.get("insight"):
             _panel(d, slide, sx, top, sw, bottom - top, s, idx, total)
         else:
             rows = [it if isinstance(it, dict) else {"title": str(it)} for it in items]
-            rr = (bottom - top) / max(1, len(rows))
+            n_r = len(rows)
+            rr = min(1.05, (bottom - top) / max(1, n_r))
+            y_start = top + max(0.0, (bottom - top - rr * n_r) / 2)
             for i, it in enumerate(rows):
-                y = top + i * rr
+                y = y_start + i * rr
+                hl = bool(it.get("highlight"))
                 grp = d.group(slide.shapes)
                 gs = grp.shapes
-                d.add_shape(gs, "circle", sx + (0 if not d.rtl else sw - 0.38), y + 0.08, 0.38, 0.38,
-                            fill=c["primary"] if bool(it.get("highlight", i == 0)) else c["primary_tint"])
-                d.add_text(gs, sx + (0 if not d.rtl else sw - 0.38), y + 0.08, 0.38, 0.38,
-                           [{"text": pad2(i + 1, d.fa_digits), "size": 10, "weight": "bold", "color": c["primary_ink"] if bool(it.get("highlight", i == 0)) else c["primary"], "align": "center", "line": 1.0}], anchor="middle", fit=False)
-                tx_ = sx + 0.54 if not d.rtl else sx
-                tw_ = sw - 0.54
-                d.add_text(gs, tx_, y + 0.03, tw_, 0.34, [{"text": str(it.get("label") or it.get("title") or ""), "size": 14, "weight": "semibold", "color": c["ink"], "align": "start", "line": 1.15}], fit=True, min_scale=0.7)
+                nx = sx if not d.rtl else sx + sw - 0.58
+                d.add_text(gs, nx, y + 0.02, 0.58, 0.46, [{"text": pad2(i + 1, d.fa_digits), "size": 22, "weight": "extrabold", "color": c["secondary"] if hl else c["primary"], "align": "start", "line": 1.0, "face": "display"}], fit=False)
+                tx_ = sx + 0.62 if not d.rtl else sx
+                tw_ = sw - 0.62
+                d.add_text(gs, tx_, y + 0.02, tw_, 0.36, [{"text": str(it.get("label") or it.get("title") or ""), "size": 15.5, "weight": "semibold", "color": c["ink"], "align": "start", "line": 1.15, "face": "display"}], fit=True, min_scale=0.72)
                 txt = str(it.get("text") or it.get("desc") or "")
                 if txt:
-                    d.add_text(gs, tx_, y + 0.38, tw_, max(0.28, rr - 0.46), [{"text": txt, "size": 11.6, "weight": "regular", "color": c["muted"], "align": "start", "line": 1.42}], fit=True, min_scale=0.66)
+                    d.add_text(gs, tx_, y + 0.42, tw_, max(0.28, rr - 0.5), [{"text": txt, "size": 11.8, "weight": "regular", "color": c["muted"], "align": "start", "line": 1.42}], fit=True, min_scale=0.82)
+                if i < n_r - 1:
+                    d.add_shape(gs, "rect", sx, y + rr - 0.06, sw, 0.01, fill=c["line"])
                 d.a(grp, "float", 85, 420)
 
 
@@ -864,18 +879,16 @@ def lay_cycle(d, slide, s, idx, total, hero):
         center = {"value": str(center)}
     if n == 4:
         cx, cy = W / 2, top + (bottom - top) / 2
-        r = 1.95
-        d.add_shape(slide.shapes, "circle", cx - r, cy - r, 2 * r, 2 * r, fill=None, line=c["line"], line_w=1.1, name="cycle-ring")
-        # four small direction badges on the ring diagonals
-        for ang in (-45, 45, 135, 225):
-            if d.rtl:
-                ang = -ang
-            bx = cx + (r - 0.02) * math.cos(math.radians(ang)) - 0.16
-            by = cy + (r - 0.02) * math.sin(math.radians(ang)) - 0.16
-            d.add_shape(slide.shapes, "circle", bx, by, 0.32, 0.32, fill=c["bg"], line=c["line"], line_w=0.75, name="cycle-direction")
-            d.icon(slide.shapes, "refresh-cw", bx + 0.08, by + 0.08, 0.16, c["primary"])
+        r = 1.84
+        d.add_shape(slide.shapes, "circle", cx - r, cy - r, 2 * r, 2 * r, fill=None, line=c["line"], line_w=0.7, name="cycle-ring")
+        # thin ring, no decorative badges; one quiet direction cue at the top-end diagonal
+        ang = (-45 if not d.rtl else 45) + 45
+        bx = cx + r * math.cos(math.radians(ang)) - 0.15
+        by = cy + r * math.sin(math.radians(ang)) - 0.15
+        d.add_shape(slide.shapes, "circle", bx, by, 0.3, 0.3, fill=c["bg"], line=c["line"], line_w=0.75, name="cycle-direction")
+        d.icon(slide.shapes, "refresh-cw", bx + 0.07, by + 0.07, 0.16, c["primary"])
         # center disc (sized to leave a clear gap above the bottom card)
-        cd = 1.9
+        cd = 1.66
         cgrp = d.group(slide.shapes)
         cgs = cgrp.shapes
         d.add_shape(cgs, "circle", cx - cd / 2, cy - cd / 2, cd, cd, fill=c["primary"], line=c["surface"], line_w=3.0, shadow=_shadow(d, 30), name="cycle-center")
@@ -885,14 +898,14 @@ def lay_cycle(d, slide, s, idx, total, hero):
             cy0 += 0.2
         if center.get("value") not in (None, ""):
             val = str(center["value"])
-            d.add_text(cgs, cx - cd / 2 + 0.18, cy0, cd - 0.36, 0.58, [{"text": val, "size": 32 if len(val) <= 6 else 25, "weight": "bold", "color": c["primary_ink"], "align": "center", "line": 1.0}], anchor="middle", fit=True, min_scale=0.5, name="CycleValue")
+            d.add_text(cgs, cx - cd / 2 + 0.16, cy0, cd - 0.32, 0.56, [{"text": val, "size": 30 if len(val) <= 6 else 23, "weight": "bold", "color": c["primary_ink"], "align": "center", "line": 1.0, "face": "display"}], anchor="middle", fit=True, min_scale=0.5, name="CycleValue")
             cy0 += 0.55
         if center.get("label"):
-            d.add_text(cgs, cx - cd / 2 + 0.18, cy0, cd - 0.36, 0.42, [{"text": str(center["label"]), "size": 12, "weight": "semibold", "color": c["primary_ink"], "align": "center", "line": 1.18}], anchor="top", fit=True, min_scale=0.62)
+            d.add_text(cgs, cx - cd / 2 + 0.14, cy0, cd - 0.28, 0.42, [{"text": str(center["label"]), "size": 11.5, "weight": "semibold", "color": c["primary_ink"], "align": "center", "line": 1.18}], anchor="top", fit=True, min_scale=0.72)
         d.a(cgrp, "zoom", 20, 440)
         # card boxes: top, end-side, bottom, start-side (reading order)
-        cw_tb, ch_tb = 4.3, 1.24
-        cw_side, ch_side = 2.55, 1.76
+        cw_tb, ch_tb = 4.25, 1.18
+        cw_side, ch_side = 2.5, 1.68
         cards = [
             (cx - cw_tb / 2, top, cw_tb, ch_tb, False),
             (d.x_end(cw_side), cy - ch_side / 2, cw_side, ch_side, False),
@@ -922,10 +935,10 @@ def lay_cycle(d, slide, s, idx, total, hero):
                     d.icon(gs, str(it["icon"]), ix, y + 0.2, 0.24, acc)
                 tx_ = x + 0.68 if not d.rtl else x + 0.2
                 tw_ = w - 0.88
-                d.add_text(gs, tx_, y + 0.14, tw_ - 0.3, 0.38, [{"text": str(it.get("title") or it.get("label") or ""), "size": 15.5, "weight": "semibold", "color": ink, "align": "start", "line": 1.1}], anchor="middle", fit=True, min_scale=0.68, name="CycleTitle")
+                d.add_text(gs, tx_, y + 0.11, tw_ - 0.3, 0.36, [{"text": str(it.get("title") or it.get("label") or ""), "size": 15.5, "weight": "semibold", "color": ink, "align": "start", "line": 1.1, "face": "display"}], anchor="middle", fit=True, min_scale=0.72, name="CycleTitle")
                 txt = it.get("text") or it.get("desc") or ""
                 if txt:
-                    d.add_text(gs, x + 0.2, y + 0.58, w - 0.4, max(0.26, h - 0.7), [{"text": str(txt), "size": 11, "weight": "regular", "color": mut, "alpha": 90, "align": "start", "line": 1.38}], fit=True, min_scale=0.7)
+                    d.add_text(gs, x + 0.2, y + 0.52, w - 0.4, max(0.26, h - 0.62), [{"text": str(txt), "size": 11.2, "weight": "regular", "color": mut, "alpha": 90, "align": "start", "line": 1.36}], fit=True, min_scale=0.82)
             else:
                 bx = x + 0.22 if not d.rtl else x + w - 0.22 - badge
                 d.add_shape(gs, "circle", bx, y + 0.16, badge, badge, fill=c["secondary"] if hl else c["primary_tint"])
@@ -1078,7 +1091,7 @@ def lay_beforeafter(d, slide, s, idx, total, hero):
         # background art/image fills the whole panel
         img_spec = panel.get("image") or panel.get("art")
         if not img_spec:
-            img_spec = {"art": d.theme.get("art", "mesh") if i == 0 else "waves", "seed": s.get("seed", 4) + i * 5}
+            img_spec = {"art": d.theme.get("art", "mesh"), "seed": s.get("seed", 4) + i * 5}
         key_ok = isinstance(img_spec, str) and img_spec in art.STYLES
         my_item = {"image": ({"art": img_spec} if key_ok else img_spec), "seed": panel.get("seed", 12 + i)}
         vis = _item_visual(d, my_item, w, ph, seed=12 + i, alt=panel.get("alt") or panel.get("image_alt") or panel.get("title") or defaults[i])
@@ -1153,7 +1166,7 @@ def lay_kpi(d, slide, s, idx, total, hero):
         th = (avail_h - gap * (rows - 1)) / rows
         boxes = _grid(d, items, top, bottom, cols, rows, gap)
     for i, (it, x, y, w, h) in enumerate(boxes):
-        hl = bool(it.get("highlight", i == 0))
+        hl = bool(it.get("highlight"))
         compact = h < 2.75
         grp = d.group(slide.shapes)
         gs = grp.shapes
@@ -1237,97 +1250,13 @@ def lay_kpi(d, slide, s, idx, total, hero):
 
 # --------------------------------------------------------------------------- cta
 def lay_cta(d, slide, s, idx, total, hero):
-    c = d.c
-    top = max(d.header(slide, s, idx, total), 2.15)
-    bottom = CONTENT_BOTTOM
-    action = s.get("action") or s.get("cta")
-    if isinstance(action, str):
-        action = {"label": action}
-    items = s.get("items") or s.get("steps") or []
-    n = len(items)
-    bar_h = 0.82
-    cards_bottom = bottom - (bar_h + 0.24 if action else 0.0)
-    if n:
-        if n <= 4:
-            gap = 0.24
-            cw_ = (CW - gap * (n - 1)) / n
-            pos = d.slots([cw_] * n, gap)
-            boxes = []
-            for i, it in enumerate(items):
-                if not isinstance(it, dict):
-                    it = {"title": str(it)}
-                boxes.append((it, pos[i][0], top, cw_, cards_bottom - top))
-        else:
-            cols = 3 if n in (5, 6) else 4
-            rows = math.ceil(n / cols)
-            boxes = _grid(d, items, top, cards_bottom, cols, rows, 0.22)
-        for i, (it, x, y, w, h) in enumerate(boxes):
-            hl = bool(it.get("highlight"))
-            grp = d.group(slide.shapes)
-            gs = grp.shapes
-            d.add_shape(gs, "round", x, y, w, h, fill=c["primary"] if hl else c["surface"], radius=0.22,
-                        line=None if hl else c["line"], line_w=0.75, shadow=_shadow(d))
-            ink = c["primary_ink"] if hl else c["ink"]
-            mut = c["primary_ink"] if hl else c["muted"]
-            acc = c["secondary"] if hl else c["primary"]
-            pad = 0.28 if w >= 2.7 else 0.24
-            iw = w - 2 * pad
-            # number chip + optional icon
-            chip = 0.5
-            bx = x + pad if not d.rtl else x + w - pad - chip
-            d.add_shape(gs, "round", bx, y + pad, chip, chip, fill=c["secondary"] if hl else c["primary_tint"], radius=0.14)
-            d.add_text(gs, bx, y + pad, chip, chip, [{"text": loc_num(pad2(i + 1, d.fa_digits), d.fa_digits), "size": 12, "weight": "bold", "color": c["secondary_ink"] if hl else c["primary"], "align": "center", "line": 1.0}], anchor="middle", fit=False)
-            if it.get("icon"):
-                ix = x + w - pad - 0.3 if not d.rtl else x + pad
-                d.icon(gs, str(it["icon"]), ix, y + pad + 0.1, 0.28, acc)
-            cy_ = y + pad + chip + 0.24
-            title = str(it.get("title") or it.get("label") or "")
-            tb_h = min(0.82, max(0.4, estimate_lines(title, 18, iw, "semibold") * 18 * 1.22 / 72))
-            d.add_text(gs, x + pad, cy_, iw, tb_h, [{"text": title, "size": 18 if w >= 2.9 else 16.5, "weight": "semibold", "color": ink, "align": "start", "line": 1.2}], fit=True, min_scale=0.66, name="CtaTitle")
-            cy_ += tb_h + 0.08
-            txt = str(it.get("text") or it.get("desc") or "")
-            foot = []
-            if it.get("owner"):
-                foot.append(str(it["owner"]))
-            if it.get("due"):
-                foot.append(str(it["due"]))
-            foot_h = 0.44 if foot else 0.0
-            if txt and y + h - pad - foot_h - cy_ > 0.3:
-                d.add_text(gs, x + pad, cy_, iw, max(0.28, y + h - pad - foot_h - cy_), [{"text": txt, "size": 12 if w >= 2.9 else 11.4, "weight": "regular", "color": mut, "alpha": 90, "align": "start", "line": 1.5}], fit=True, min_scale=0.66, name="CtaBody")
-            if foot:
-                fy = y + h - pad - 0.28
-                d.add_shape(gs, "rect", x + pad, fy - 0.1, iw, 0.01, fill=(c["hero_ink"] if hl else c["line"]), alpha=28 if hl else 100)
-                fx = x + pad if not d.rtl else x + w - pad - 0.2
-                d.icon(gs, "user" if it.get("owner") else "calendar", fx, fy + 0.02, 0.18, acc)
-                ftxt = "  ·  ".join(foot)
-                ftx = x + pad + 0.26 if not d.rtl else x + pad
-                d.add_text(gs, ftx, fy, iw - 0.26, 0.26, [{"text": ftxt, "size": 10.3, "weight": "semibold", "color": acc if not hl else c["secondary"], "align": "start", "line": 1.0}], anchor="middle", fit=True, min_scale=0.68)
-            d.a(grp, "float", 85, 440)
-    if action:
-        ay = CONTENT_BOTTOM - bar_h
-        grp = d.group(slide.shapes)
-        gs = grp.shapes
-        d.add_shape(gs, "round", d.x_start(CW), ay, CW, bar_h, fill=c["primary"], radius=0.22, shadow=_shadow(d))
-        label = str(action.get("label") or action.get("button") or "")
-        note = str(action.get("note") or action.get("text") or action.get("contact") or "")
-        pad = 0.24
-        if label:
-            chip_w = min(CW * 0.4, max(1.6, text_width(label, 12.5, "semibold") + 0.86))
-            chip_h = 0.46
-            chx = d.x_start(CW) + pad if not d.rtl else d.x_start(CW) + CW - pad - chip_w
-            chy = ay + (bar_h - chip_h) / 2
-            d.add_shape(gs, "pill", chx, chy, chip_w, chip_h, fill=c["secondary"], name="cta-button-bg")
-            tw_btn = chip_w - 0.58
-            d.add_text(gs, chx + 0.24 if not d.rtl else chx + 0.34, chy, tw_btn, chip_h, [{"text": label, "size": 12.5, "weight": "semibold", "color": c["secondary_ink"], "align": "start", "line": 1.0}], anchor="middle", fit=True, min_scale=0.68)
-            ix = chx + chip_w - 0.38 if not d.rtl else chx + 0.14
-            d.icon(gs, "arrow-left" if d.rtl else "arrow-right", ix, chy + 0.13, 0.2, c["secondary_ink"])
-            if note:
-                nx = chx + chip_w + 0.26 if not d.rtl else d.x_start(CW) + pad
-                nw = CW - pad * 2 - chip_w - 0.26
-                d.add_text(gs, nx, ay, max(0.5, nw), bar_h, [{"text": note, "size": 12.5, "weight": "medium", "color": c["primary_ink"], "alpha": 92, "align": "start", "line": 1.35}], anchor="middle", fit=True, min_scale=0.7)
-        elif note:
-            d.add_text(gs, d.x_start(CW) + pad, ay, CW - 2 * pad, bar_h, [{"text": note, "size": 13, "weight": "medium", "color": c["primary_ink"], "align": "center", "line": 1.3}], anchor="middle", fit=True, min_scale=0.72)
-        d.a(grp, "float", 100, 420)
+    """Action slide (2026 redesign): full-bleed dark banner + checklist rows + action bar.
+
+    Implemented by :func:`editorial.lay_checklist_cta`; accepts the classic cta spec
+    (eyebrow / title / lede / items / action) and optional ``tone`` (dark|primary|accent|paper).
+    """
+    from editorial import lay_checklist_cta
+    lay_checklist_cta(d, slide, s, idx, total, hero)
 
 
 PATTERN_LAYOUTS = {

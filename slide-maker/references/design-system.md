@@ -23,17 +23,23 @@ archetypes used in a deliberate rhythm.
 
 ## Typography
 
-Two bundled open-source families (SIL OFL, licences in `assets/fonts/`):
+Four bundled open-source families (SIL OFL, licences in `assets/fonts/`):
 
 | Script | Family | Weights shipped | Used for |
 |---|---|---|---|
-| Persian / Arabic | **Vazirmatn** | Regular, Medium, SemiBold, Bold, ExtraBold, Black | all Persian text, and the `a:cs` slot of every run |
-| Latin | **Poppins** | Regular, Medium, SemiBold, Bold | Latin headings, body, numbers, charts |
+| Persian / Arabic | **Vazirmatn** | Regular, Medium, SemiBold, Bold, ExtraBold, Black | body, labels, charts and the `a:cs` slot of every run |
+| Latin | **Poppins** | Regular, Medium, SemiBold, Bold | Latin body, numbers, charts |
+| Persian display | **Estedad Display** | Regular, Bold, Black (`EstedadDisplay-Black` / `Black-Regular`) | editorial display headlines when a paragraph sets `"face": "display"` |
+| Latin display | **Fraunces Display** | Regular, Bold | Latin display headlines with `"face": "display"` / `"serif"` |
 
 Every run writes both `a:latin` (Poppins) and `a:cs` (Vazirmatn). Weight names map to
 exact family names: 400 → `Vazirmatn`/`Poppins`, 500 → `… Medium`, 600 → `… SemiBold`,
 700 → bold flag on the regular family, 800/900 → `Vazirmatn ExtraBold` / `Black`
-(Poppins Bold for Latin).
+(Poppins Bold for Latin). Display faces are opt-in per paragraph (`"face": "display"`
+picks Estedad Display for Persian and Fraunces Display for Latin runs; `"serif"` picks
+Fraunces). `setup_fonts.py` registers all fourteen faces for the current user.
+When estimating title boxes, use body-face metrics (omit `face` in `estimate_lines`) —
+display faces under-measure shaped Persian in the static validator.
 
 Type scale (pt):
 
@@ -68,35 +74,79 @@ tokens, so re-theming a deck is a one-word change.
 
 | Token | Role |
 |---|---|
-| `bg`, `bg_alt`, `surface` | page background, alternate bands/cells, cards |
+| `bg`, `bg_alt`, `surface`, `surface_alt` | page background, alternate bands/cells, cards, nested cards |
 | `ink`, `muted`, `line` | primary text, secondary text, hairlines and borders |
-| `primary`, `primary_ink`, `primary_tint` | brand colour, text on primary, soft tint chips |
+| `primary`, `primary_ink`, `primary_tint`, `highlight_bg` | brand colour, text on primary, tint chip, highlight surface |
 | `secondary`, `secondary_ink` | highlight / accent action colour (pills, inverse cards, eyebrows, bullets, progress fill on heroes) |
 | `accent` | third colour, used sparingly (bars, chart series, icons) |
 | `hero_bg`, `hero_bg2`, `hero_ink`, `hero_muted` | dark hero palette for cover/section/closing and the dark insight column in `chart` |
-| `art_colors` | 5-colour ramp for procedural artwork |
-| `art` | default procedural style (`girih`, `rings`, `waves`, `mesh`, `grid`, `blocks`) |
+| `on_dark`, `dark_bg` | text on dark slides and dark full-bleed surface (`tone: dark`) |
+| `art_colors`, `art_duotone` | 5-colour art ramp and two-colour duotone pair |
+| `art` | default procedural style (`poster`, `halftone`, `lines`, `paper`, `girih`, `rings`, `waves`, `mesh`, `grid`, `blocks`) |
 | `dark_slides` | `true` for dark themes: cards use `surface` on the dark `bg`; shadow strength is reduced |
+| `flat`, `radius` | flat editorial mode switch and base corner radius (0-0.05 in on flat themes) |
 
-### Theme presets
+Theme rows also carry `family` (`warm`, `cool`, `editorial`, `dark` …), `mood_fa/en`,
+`use_fa/en`, `tags_fa/en` and `name_fa/en` used by `propose_styles.py` and the docs.
+
+### Theme presets (16, token v2)
 
 | Key | Name | Slides | Art | Palette (bg · primary · secondary · accent · hero_bg) |
 |---|---|---|---|---|
-| `saffron-teal` | Turquoise & Saffron | light | girih | `#F7F2E8` · `#0E7C7B` · `#E2A23A` · `#C4553B` · `#0C1A28` |
-| `midnight-gold` | Midnight & Gold | dark | rings | `#0F1626` · `#E3B25A` · `#7C6CF5` · `#4CC9B0` · `#090F1C` |
+| `terracotta` | Terracotta Workshop | light, flat | poster | `#F3EDE3` · `#B4472D` · `#D7A23F` · `#5E6B4F` · `#171512` |
+| `swiss-red` | Swiss Red | light, flat | halftone | `#F4F2EC` · `#111111` · `#D6281E` · `#1D4E89` · `#101010` |
+| `ink-chartreuse` | Ink & Chartreuse | dark, flat | poster | `#121211` · `#D7F25B` · `#E8E1CF` · `#E2684A` · `#0C0C0B` |
+| `nordic-fjord` | Nordic Fjord | light, flat | halftone | `#EEF3F4` · `#0E5A6B` · `#E18B3A` · `#C24E5A` · `#08242C` |
+| `olive-clay` | Olive & Clay | light, flat | lines | `#F1EFE2` · `#4E5D2E` · `#C97B4A` · `#8C2F39` · `#1C2214` |
+| `mono-news` | Mono News | light, flat | halftone | `#FAF9F5` · `#111111` · `#C8202A` · `#1D4E89` · `#0D0D0D` |
+| `night-plum` | Night Plum | dark, flat | poster | `#14101F` · `#F0785F` · `#E9C46A` · `#8FB8FF` · `#0C0915` |
+| `coral-editorial` | Coral Editorial | light | mesh | `#FBF4EC` · `#C4462D` · `#1E6E6A` · `#B57700` · `#231A17` |
+| `paper-vermilion` | Paper & Vermilion | light, flat | paper | `#F4EFE4` · `#171512` · `#B53D25` · `#2D6A5A` · `#16140F` |
 | `sage-paper` | Sage & Paper | light | waves | `#F4F1E7` · `#55705A` · `#C98A4B` · `#A44A3F` · `#24332B` |
-| `coral-editorial` | Coral Editorial | light | mesh | `#FBF4EC` · `#E4573D` · `#1E6E6A` · `#F3B33D` · `#231A17` |
-| `violet-future` | Violet Future | light | grid | `#F6F4FB` · `#5B3DF5` · `#C6F24E` · `#FF7A59` · `#0E0A24` |
 | `blue-swiss` | Swiss Blue | light | waves | `#F5F7FA` · `#1F5BD8` · `#F2B33D` · `#E0574A` · `#0B1B36` |
+| `saffron-teal` | Turquoise & Saffron | light | girih | `#F7F2E8` · `#0D7A79` · `#E2A23A` · `#C4553B` · `#0C1A28` |
 | `mono-amber` | Mono & Amber | light | mesh | `#F7F6F2` · `#141414` · `#F2A900` · `#E2543C` · `#101010` |
+| `midnight-gold` | Midnight & Gold | dark | rings | `#0F1626` · `#E3B25A` · `#6E5EE6` · `#4CC9B0` · `#090F1C` |
 | `emerald-night` | Emerald Night | dark | mesh | `#0C1C18` · `#46B58F` · `#E7C27A` · `#E07A5F` · `#07130F` |
+| `violet-future` | Violet Future | light | grid | `#F6F4FB` · `#5B3DF5` · `#C6F24E` · `#D24E2E` · `#0E0A24` |
 
-Selection heuristic: business/report → `saffron-teal` or `blue-swiss`;
-startup/AI/tech → `violet-future`; investor pitch → `midnight-gold` or `violet-future`;
-academic/research → `sage-paper` or `blue-swiss`; marketing/creative/brand → `coral-editorial`;
-finance/luxury → `midnight-gold` / `emerald-night`; portfolio/design → `mono-amber`.
-`propose_styles.py` encodes this mapping in `KIND_THEMES` and always shows the user
-three distinct directions (one safe, one bold, one dark or editorial where possible).
+Every theme passes `theme_audit.py` (WCAG contrast of text pairs) — rerun it after
+editing `assets/themes.json`.
+
+### Flat editorial mode
+
+The seven flat themes (`terracotta`, `swiss-red`, `ink-chartreuse`, `nordic-fjord`,
+`olive-clay`, `mono-news`, `night-plum`, plus `paper-vermilion`) carry `"flat": true`
+and `"radius": 0-0.05`. When flat is on (the theme or `meta.flat`):
+
+- no drop shadows (shapes and pictures);
+- rounded shapes use the theme radius (near-square corners, hairline border);
+- gradient art (`mesh`, `girih`, `rings`, `waves`, `blocks`, `grid`) is replaced by the
+  theme's flat art style (`poster`, `halftone`, `lines`, `paper`); `"art_style": "mesh"`
+  forces a gradient back on;
+- inverted cards and panels are drawn **only** when the spec sets `"highlight": true`;
+- `highlight` is a surface treatment: tinted surface + colour bar + accent chip;
+  `"solid": true` (optionally `"tone": "primary" | "accent"`) is the single opt-in
+  solid fill per slide for the one focal element (hero tile, key card, CTA bar).
+
+Use flat editorial themes when the deck must read as designed by hand (reports,
+editorial, education, keynotes). Use the non-flat themes when you want soft shadowed
+cards.
+
+Selection heuristic: workshops/education/editorial → `terracotta` or `olive-clay`;
+sharp corporate/product/Swiss → `swiss-red` or `mono-news`; modern tech keynote →
+`ink-chartreuse` or `night-plum`; business report → `saffron-teal` or `blue-swiss`;
+academic/research → `sage-paper`, `nordic-fjord` or `blue-swiss`; marketing/creative →
+`coral-editorial`; finance/luxury → `midnight-gold` / `emerald-night`; portfolio/design →
+`mono-amber`. `propose_styles.py` encodes this in `KIND_THEMES` and spreads the three
+options across visual families (light/dark, warm/cool, flat/rich).
+
+### Header style
+
+`meta.header_style` (or per-slide `header_style`) chooses the header composition:
+`standard` (eyebrow above title), `split` (eyebrow in a side column beside the title,
+Swiss/editorial look), `overlay` (header over full-bleed art), `centered`, `none`.
+Pick one style per deck; `split` on every slide or on a few key slides at most.
 
 ## Chrome (every slide)
 
@@ -136,7 +186,7 @@ Hero slides draw chrome in `hero_*` colours and a larger mark; content slides us
 | `team` | 3-4 cards with circular avatar (photo or initials), name, role, note, vertically centred block | cards Float Up 85 ms apart |
 | `closing` | Hero background, centred eyebrow + accent bar + 62 pt title + subtitle, glass contact pills with icons | eyebrow → bar → title → subtitle → pills |
 
-### Pattern pack layouts (12 additions, 27 layouts total)
+### Pattern pack layouts (12 layouts — 37 layouts total with 15 core + 9 editorial + custom)
 
 All twelve are content-style layouts (they never switch to the dark hero palette), built
 in `scripts/patterns.py`. They reuse the same header, `x_start`/`x_end`/`slots` grid,
@@ -158,6 +208,39 @@ each layout to real-world usage is in `slide-patterns.md`.
 | `beforeafter` | Two large rounded image/art panels (Before at reading start, After at reading end) with label pills, bottom scrim titles/captions, central arrow badge and optional verdict bar | before fade → after fade → badge zoom → verdict |
 | `kpi` | 4 tall metric tiles in one row (5–8 in a compact 4×2 grid): label, big value + unit, delta chip, editable sparkline, goal progress bar, note; first tile inverted; optional footnote | tiles float 70 ms apart → sparklines/progress reveal |
 | `cta` | Header + 1–4 numbered action cards (icon, title, text, owner/due footer) and a full-width primary action bar with a button pill and note/contact line; 5+ actions fall back to a grid | cards float → action bar wipe/float |
+
+On flat themes the cover/closing become a solid `hero_bg` with a print-like generated
+art panel (`_flat_art_panel`) and an accent edge rule; `highlight` is a tinted surface
+(no default inversion on stats/compare/bento/funnel/pyramid/kpi), and `solid` is opt-in.
+`bento`, `pyramid`, `cycle`, `cta` and `compare` were redesigned for density and
+readability on both directions.
+
+### Editorial pack layouts (9 additions, in `scripts/editorial.py`)
+
+Full-bleed, magazine-style compositions with `tone: dark | primary | accent | paper`
+(a contrast safeguard falls back to ink when a colour would be unreadable).
+
+| Layout | Composition | Motion (default) |
+|---|---|---|
+| `manifesto` | Full-bleed typographic statement mid-deck: giant display lines, optional number watermark, eyebrow chip and author/role caption; `tone: dark` is the classic ink statement | eyebrow → lines float → caption |
+| `magazine_split` | Asymmetric editorial spread: text column (eyebrow, display title, lede, ≤ 4 bullets, optional stat) + large art/photo panel with scrim and caption | text column → media panel |
+| `section_fullbleed` | Chapter divider over full-bleed art/photo with a giant index number and kicker/title/subtitle | number → title → subtitle |
+| `metric_wall` | 3–6 big authored numerals on hairline structure (no charts); one item can be highlighted/solid | numerals rise in sequence |
+| `process_strip` | 3–5 phases on a continuous rule with dots; the highlighted phase gets a fitted tinted card (solid opt-in) | rule wipes → phases float |
+| `annotated_image` | Large visual with 3–4 numbered annotations on the opposite column | visual fade → notes float 70 ms apart |
+| `bento_mixed` | 4–6 unequal tiles tiling the grid with no holes (`span: [cols, rows]`); a big highlighted tile is the focal block and solid by default | hero tile zoom → tiles stagger |
+| `checklist_cta` | Full-bleed action slide: headline, 3–4 checklist rows, commitment bar with action pill + note; often `tone: dark` | rows float → action bar wipe |
+| `quote_portrait` | Full-bleed portrait/art with a large overlaid quote, name and role (flat veil on flat themes) | media fade → quote float → attribution |
+
+### `custom` layout — 12-column JSON grid
+
+`custom` composes a slide from typed blocks placed on a grid whose columns are numbered
+in reading order (col 1 = reading edge, so the same spec works for RTL and LTR). Blocks:
+`text, eyebrow, list, stat, card, quote, image, shape, icon, bar, number, rule, arrow`.
+`arrow` draws a real connector arrow between two grid cells (`from`/`to` as `[col,row]`
+cells or `{"col":[c1,c2],"row":[r1,r2]}` spans, optional `arrow: "both" | "none"`,
+`line_w`, `color`) — use it for flowcharts and state-machine diagrams on slides.
+Full block reference: `spec-schema.md` → `custom`.
 
 ### Rhythm recipes
 

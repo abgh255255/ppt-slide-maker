@@ -30,7 +30,8 @@ python scripts/build_deck.py deck.json -o out/deck.pptx [--theme KEY] [--languag
 |---|---|---|
 | `meta.language` | `"fa"` | `fa` switches to Persian digits in generated numbers (page numbers, counters, step numbers); any other code is treated as Latin digits. |
 | `meta.direction` | `rtl` if language is `fa`, else `ltr` | `rtl` mirrors grids, alignment, charts and table column order. |
-| `meta.theme` | `"saffron-teal"` | One of the 8 keys in `assets/themes.json`; unknown keys fall back to the default. |
+| `meta.theme` | `"saffron-teal"` | One of the 16 keys in `assets/themes.json`; unknown keys fall back to the default. |
+| `meta.header_style` | `"standard"` | Deck-wide header composition: `standard`, `split`, `overlay`, `centered`, `none` (per-slide `header_style` overrides). |
 | `meta.motion` / `meta.morph` | `true` | Global switches for entrance animations / Morph transitions. |
 | `brand.name` | none | Shown next to the `!!mark` square in the header of every slide. |
 | `brand.footer` | none | Small footer text at the bottom-start of non-hero slides (e.g. confidentiality note). |
@@ -53,6 +54,9 @@ python scripts/build_deck.py deck.json -o out/deck.pptx [--theme KEY] [--languag
 | `morph_ms` | Morph duration in ms (default `900`). |
 | `bg_alt` | Use the alternate background token (`bg_alt`) for this slide. |
 | `hero` | Force hero (dark palette) or non-hero styling; by default `cover`, `section`, `closing` are heroes. |
+| `header_style` | Per-slide header override: `standard`, `split`, `overlay`, `centered`, `none`. |
+| `tone` | Full-bleed surface for editorial layouts: `dark` (hero ink on hero bg), `primary` (on primary), `accent` (on secondary), `paper` (on hero ink). Text colours adapt; `accent`/muted fall back to ink when contrast < 3:1. |
+| `highlight` / `solid` / `tone` on items | Default emphasis is a tinted surface + colour bar + accent chip (`"highlight": true`). `"solid": true` fills the item with the theme's primary (or `"tone": "accent"` → secondary) — use on one focal element per slide. |
 | `image` / `art` / `seed` / `flip` | Visual specification, see [Visuals](#visuals). |
 | `image_alt` | Alt text for the slide's picture (`alt` inside the `image` dict also works; team items accept `image_alt`). Give content photos a real description; generated art, backgrounds, icons are decorative automatically (`descr=""`). |
 
@@ -69,6 +73,12 @@ python scripts/build_deck.py deck.json -o out/deck.pptx [--theme KEY] [--languag
 - `path` wins when the file exists. `query` tries a licensed photo; if that fails
   (offline, quota, no results) the `art` style (or the theme's default art) is generated
   instead. `seed` makes generated art deterministic.
+- Art styles: `mesh`, `girih`, `rings`, `waves`, `blocks`, `grid` (gradient-rich) and
+  `paper`, `poster`, `halftone`, `lines` (flat, no gradients — the defaults of the
+  editorial themes). On `"flat": true` themes gradient styles are replaced by the
+  theme's flat art unless `"art_style"` forces one.
+- `"duotone": ["#1D1A17", "#D7A23F"]` inside an `image` dict re-tones a photo to a
+  two-colour print look (also available as theme `duotone_photos`).
 - Accessibility: content images (a user file or a sourced photo) should carry `alt` /
   `image_alt`; `validate_pptx.py` lists pictures that still only have a file name as
   their description. Procedural art without `alt` is saved as decorative.
@@ -444,6 +454,117 @@ primary action bar with a secondary button pill + note/contact line.
 | `items` (or `steps`) | `{"title", "text", "owner", "due", "icon", "highlight"}`. |
 | `action` / `cta` | `{"label", "note"}` (plain string = label only). `note` holds contact, deadline or decision ask. |
 | `eyebrow`, `title`, `lede` | Standard header fields. |
+
+### Editorial layouts (9)
+
+Full-bleed, magazine-style compositions. `tone` picks the slide surface (`dark`,
+`primary`, `accent` = secondary, `paper` = hero ink); ink/muted/accent adapt and a
+low-contrast accent falls back to ink. `header_style` is honoured on layouts that draw
+a header.
+
+#### `manifesto` (full-bleed typographic statement)
+
+```json
+{"layout": "manifesto", "tone": "dark", "eyebrow": "ایدهٔ محوری", "number": "۰۳",
+ "text": "line one\nline two\nline three", "author": "نام", "role": "منبع یا توضیح"}
+```
+
+- `text` (or `quote`): 2-4 short lines; the `\n` breaks are preserved. `size` optional.
+- `number`: large watermark index; `author`, `role` bottom caption; `eyebrow` top chip;
+  `section`/chrome still drawn.
+
+#### `magazine_split`
+
+Asymmetric text column + large media panel (`media_side`: `"start"`/`"end"`,
+`media_width` default ~5.6 in). Fields: `eyebrow`, `title`, `lede`, `bullets[]` or
+`items[{title,text}]`, `image`/`art`/`seed`, `visual_caption`/`caption`, `stat{value,label}`,
+`focus_y`.
+
+#### `section_fullbleed`
+
+Chapter divider over full-bleed art/photo: `number`, `eyebrow`/`kicker`, `title`,
+`subtitle`/`desc`/`lede`, `image`/`art`, `seed`, `image_alt`, optional `tone`.
+
+#### `metric_wall`
+
+3-6 big numerals: `items` (or `metrics`) `[{value, unit, label, note, highlight}]`,
+`columns` (default 3), `solid_highlight`. No charts — real authored numbers only.
+
+#### `process_strip`
+
+3-5 horizontal phases on a continuous rule: `items` `[{icon, title, text, highlight,
+solid}]`, `solid_highlight`. Highlighted step gets a fitted tinted card (solid optional).
+
+#### `annotated_image`
+
+Large visual + numbered annotations: `media_width`, `image`/`art`, `seed`,
+`visual_caption`, `eyebrow`, `title`, `lede`, `items[{title, text, highlight}]` (3-4).
+
+#### `bento_mixed`
+
+Unequal editorial tiles tiling the grid with no holes. Default spans: 2 → 2×1; 3 → 3×1;
+4 → 3×2 `[2,1],[1,2],[1,1],[1,1]`; 5 → 4×2 `[2,2]` + 4×`[1,1]`; 6 → 4×2 `[2,1],[1,2]` +
+4×`[1,1]`. Fields: `items[{icon, title, text, highlight, solid, tone, image/art, seed,
+span:[cols,rows], alt}]`, `columns`, `rows`, `gap`. A big highlighted tile is solid by
+default (one focal block); content is vertically centred in tall tiles.
+
+#### `checklist_cta`
+
+Full-bleed action slide: `eyebrow`, `title`, `lede`, `items` `[{title, text,
+highlight}]`, `action{label, note}`, `tone`, `icon` (watermark). The commitment bar sits
+at the bottom; rows size from their real text.
+
+#### `quote_portrait`
+
+Full-bleed portrait/art with a large overlaid quote: `quote` (or `text`), `name`
+(or `author`), `role` (or `source`), `image`/`art`, `seed`, `quote_size`, `focus_y`.
+
+### `custom` — 12-column JSON grid
+
+```json
+{"layout": "custom", "tone": "dark",
+ "eyebrow": "بخش دوم", "title": "سه پرسش کلیدی",
+ "grid": {"cols": 12, "rows": 6, "gap": 0.2},
+ "blocks": [
+   {"type": "text",  "col": [1, 7], "row": [1, 3], "text": "…", "size": 34, "weight": "extrabold", "face": "display"},
+   {"type": "card",  "col": [8, 12], "row": [1, 2], "title": "…", "text": "…", "highlight": true, "icon": "target"},
+   {"type": "image", "col": [8, 12], "row": [3, 6], "art": "poster", "seed": 4, "radius": 0.08},
+   {"type": "stat",  "col": [1, 4], "row": [4, 6], "value": "۸۵٪", "label": "…"},
+   {"type": "shape", "col": [5, 7], "row": [4, 4], "shape": "round", "fill": "primary", "alpha": 14}
+ ]}
+```
+
+- Grid: `cols` 1-24 (default 12), `rows` (default 6), `gap` default 0.2 in; can also be
+  `columns`/`rows`/`gap` at slide level or `grid{cols,rows,gap}`.
+- **Columns are in reading order** — col 1 starts at the reading edge (right on RTL
+  decks), so the same spec works for both directions. `row` is top-down. Spans are
+  inclusive: `"col": [1, 6]`, `"row": [2, 4]`; a single number `[3]` or `3` = one cell;
+  missing span = full width / all rows (header is drawn above the grid by `d.header`,
+  so set `header: false` / `header_style: "none"` to use the full height).
+- Slide-level: `eyebrow`, `title`, `lede`, `hero`/`tone: "dark"` (dark grid defaults),
+  `bg`/`bg_image` optional; `fullbleed: true` + `inset` for edge-to-edge grids.
+- Every block: `type`, `col`, `row`, optional `effect` (default `float`/`fade`,
+  `false`/`"none"` off), `delay` ms, `dur` ms, `name`.
+- Block types and main options:
+
+| `type` | Options |
+|---|---|
+| `text` | `text` or `paras[]` (paragraph dicts), `size` (20), `weight`, `face`, `color` (token or hex), `align`, `valign` (`top|middle|bottom`), `line`, `fit`, `min_scale` |
+| `eyebrow` | `text`, `size` (12.5), `color`, `chip` (bg colour → pill) |
+| `list` | `items[]` (strings or `{text, marker, size, weight, color}`), `size` (16), `weight`, `marker` (default `•`), `line`, `space_after` |
+| `stat` | `value`, `unit`, `label`, `note`, `size` (54/38), `highlight`, `solid`, `tone`, `fill`, `pad` |
+| `card` | `title`, `text`, `icon`, `num` (badge), `highlight`, `solid`, `tone`, `fill`, `title_size`, `text_size`, `icon_size`, `radius`, `bar` |
+| `quote` | `text`, `author`/`name`, `role`/`source`, `size`, `face`, `accent`, `color` |
+| `image` | `art`/`seed`, `path`, `query`, `image`, `alt`, `caption`, `stat{value}`, `focus_x`, `focus_y`, `geom` (`rect|circle`), `flip`, `flip_rtl`, `radius` |
+| `shape` | `shape` (`rect|round|pill|circle|line`), `fill`, `alpha`, `line`, `line_w`, `thickness`, `radius`, `dash`, `text`, `text_color`, `text_size`, `weight`, `align`, `valign`, `pad` |
+| `icon` | `icon` (Lucide name), `size`, `color`, `align` (`start` else centred) |
+| `bar` | `pct` (0-100), `label`, `show_value`, `value_text`, `percent`, `thickness`, `fill`, `track` |
+| `number` | `value`/`num`, `size`, `color`, `face` |
+| `rule` | `fill`/`color`, `thickness`, `alpha` |
+| `arrow` | connector arrow between two grid cells: `from`/`to` (`[col,row]` or `{"col":[c1,c2],"row":[r1,r2]}` span; without them a horizontal reading-direction arrow across the block's own span), `arrow` (`end` default, `both`, `none`), `line_w` (1.75), `color`/`fill` token (default accent) |
+
+Colours accept theme tokens (`primary`, `secondary`, `accent`, `surface`, `ink`,
+`muted`, `line`, `highlight_bg`, `hero_bg`, `hero_ink`…) or `#hex`.
 
 ### Builder helpers used by these layouts
 

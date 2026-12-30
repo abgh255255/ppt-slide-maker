@@ -338,7 +338,8 @@ def check_slides(pptx_path: Path, rep: Report) -> dict:
             except Exception:
                 l = t = w = h = None
             if None not in (l, t, w, h):
-                if w <= 0.001 or h <= 0.001:
+                is_connector = str(getattr(getattr(sh, "_element", None), "tag", "")).endswith("}cxnSp")
+                if (w <= 0.001 or h <= 0.001) and not is_connector:
                     rep.warn("geometry", f"shape has zero width or height ({w:.2f} x {h:.2f} in)", slide=idx, shape=name)
                 if l < -TOL_IN or t < -TOL_IN or l + w > W + TOL_IN or t + h > H + TOL_IN:
                     rep.warn("geometry", f"shape extends past the slide edge: box=({l:.2f}, {t:.2f}, {w:.2f}, {h:.2f}) slide={W:.2f}x{H:.2f}", slide=idx, shape=name)

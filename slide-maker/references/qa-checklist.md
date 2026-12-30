@@ -21,9 +21,23 @@ PowerPoint COM) and `deck.report.json` (from the builder). Check:
 | `entry_effect` | `3849` on slide 1, `3954` on slides 2..N |
 | `credits[]` | every sourced photo listed; empty for procedural art / user images |
 | `inspect.json` opens | if PowerPoint refused the file, see Troubleshooting |
+| `design score` overall | `≥ 4.0 PASS` in `design_score.json` / `inspect_summary.txt`; any axis < 4 is flagged "improve" — redesign that aspect before delivery |
 
 If PowerPoint export fails, the build itself is fine — fix the file first, never skip
 the visual QA and deliver blind.
+
+### Design score (`design_score.py`, run inside `render_qa.py`)
+
+Five axes, each 1–5, overall = mean; threshold 4.0 (`--min-score`, `--no-design-score`
+to skip on smoke decks):
+
+| Axis | What raises it | What lowers it |
+|---|---|---|
+| hierarchy | clear focal point per slide, strong title scale contrast, few competing sizes | everything same weight/size, text walls |
+| composition | layout variety across the deck, balanced density, generous whitespace, varied spans | same card grid repeatedly, empty holes, cramped margins |
+| colour | coherent palette, restrained accent/highlight, good contrast | rainbows, too many highlight/solid fills, low contrast |
+| typography | consistent scale steps, display face for big headlines, comfortable body size | too many sizes, tiny body, all-one-weight |
+| originality | editorial/full-bleed layouts, unexpected split ratios, bespoke art panels | generic symmetric card decks, default-looking covers |
 
 ### Static validation (`validate_pptx.py`) — what the areas mean
 
@@ -47,7 +61,7 @@ does a second, independent placeholder sweep and `--titles` prints the ghost dec
 Run after editing `assets/themes.json` (or when adding a theme). It checks the text /
 background pairs the layouts use against WCAG: 4.5:1 for text, 3:1 for the accent as a
 graphic (charts/swatches). `ok` = all pairs pass; `check` = a pair is 3-4.5:1 and only
-safe for large/bold text; `FAIL` = a pair is below 3:1. All 8 bundled themes currently
+safe for large/bold text; `FAIL` = a pair is below 3:1. All 16 bundled themes currently
 pass; if a new theme fails, darken the foreground token until it passes.
 
 ## Visual checklist (read the contact sheet, then dense slides full size)
@@ -60,8 +74,14 @@ pass; if a new theme fails, darken the foreground token until it passes.
 - [ ] Page numbers count correctly, use Persian digits on `fa`, sit at the bottom-end
       corner. Progress bar grows on each slide. Section label changes only where the
       story changes.
-- [ ] All text uses Vazirmatn (Persian) / Poppins (Latin) — no visible fallback font
+- [ ] All text uses Vazirmatn (Persian) / Poppins (Latin), or Estedad Display / Fraunces
+      Display on `"face": "display"` headlines — no visible fallback font
       (Calibri/Arial look) anywhere. Missing fonts = run `setup_fonts.py`.
+- [ ] Flat editorial themes: no drop shadows or glossy gradients; `highlight` reads as a
+      tinted surface + colour bar + accent chip; at most one `solid` focal element per
+      slide; corner radii match the theme (0–0.05 in).
+- [ ] `header_style` is consistent across the deck (one style; `split` only where the
+      eyebrow column has room and does not collide with the title).
 - [ ] No element touches or crosses the slide edge; nothing under the footer line.
 - [ ] Text stays readable on every surface: body on cards, labels on primary/secondary
       fills, muted text on dark cards. Check contrast with `theme_audit.py` when a
@@ -180,6 +200,27 @@ pass; if a new theme fails, darken the foreground token until it passes.
 - [ ] `cta`: action cards equal height; numbered badges align; owner/due footers fit on
       one line; action bar spans the content width, button pill label is not clipped
       and its note/contact line holds on one line; action bar doesn't touch footer.
+- [ ] `manifesto`: 2–4 lines only, display size fits the full content width, no line
+      collides with the giant number/eyebrow or the author caption; `tone` contrast is
+      readable (accent tone falls back to ink when needed).
+- [ ] `bento_mixed`: tiles tile the grid with no holes, big tile content is vertically
+      centred, one focal tile max (solid by default when highlighted), text ≥ 11 pt.
+- [ ] `process_strip`: highlighted card height fits its text (not the whole column),
+      dots/rule connect the phases, reading order correct in RTL.
+- [ ] `checklist_cta`: title fits in the full content width on one line, rows are sized
+      from their real text and never touch the commitment bar, action bar clears the
+      footer. `metric_wall`: numerals on one line with unit, labels/notes don't clip.
+- [ ] `magazine_split` / `annotated_image` / `section_fullbleed` / `quote_portrait`:
+      media is not stretched, scrim keeps overlaid text readable, annotations stay in
+      their column, full-bleed text clears the chrome (page number / progress bar).
+- [ ] `custom`: blocks stay inside their spans (no text bleeding into the next grid
+      cell), reading-order columns are mirrored correctly in RTL, `arrow` connectors
+      start/end at the connected cell edges with visible arrowheads, no zero-area
+      connector warnings (connectors are exempt), block order does not hide arrows
+      unintentionally.
+- [ ] `cover` / `closing` on flat themes: art panel is a crisp print-like frame with the
+      accent edge rule; closing contact pills keep names on one line; content is
+      centred in the free area and clears the art panel.
 
 ## Troubleshooting
 

@@ -295,6 +295,39 @@ def fetch_photo(query: str, orientation: str = "landscape", cache_key: str | Non
     return None
 
 
+def duotone(path: str | Path, dark: str, light: str, strength: float = 0.88) -> Path:
+    """Return a cached editorial duotone (dark→light) version of a photo.
+
+    Tone mapping blends the original with a two-stop map so highlights/shadows stay
+    legible; grain is added so the result reads as intentional print, not a filter.
+    """
+    import numpy as _np
+    src = Path(path)
+    dark = dark.lstrip("#")
+    light = light.lstrip("#")
+    key = hashlib.sha1(f"{src.resolve()}|{dark}|{light}|{strength}|{src.stat().st_mtime_ns}".encode()).hexdigest()[:10]
+    out = PHOTO_CACHE / f"duo_{src.stem[:28]}_{key}.jpg"
+    if out.exists() and out.stat().st_size > 5000:
+        return out
+    im = Image.open(src).convert("RGB")
+    if max(im.size) > 2000:
+        im.thumbnail((2000, 2000), Image.LANCZOS)
+    arr = _np.asarray(im, dtype=_np.float32) / 255.0
+    lum = 0.2126 * arr[..., 0] + 0.7152 * arr[..., 1] + 0.0722 * arr[..., 2]
+    # gentle S-curve for editorial contrast
+    l = _np.clip((lum - 0.04) / 0.92, 0, 1)
+    l = l * l * (3 - 2 * l)
+    d = _np.array([int(dark[i:i + 2], 16) for i in (0, 2, 4)], dtype=_np.float32) / 255.0
+    h = _np.array([int(light[i:i + 2], 16) for i in (0, 2, 4)], dtype=_np.float32) / 255.0
+    duo = d[None, None, :] * (1 - l[..., None]) + h[None, None, :] * l[..., None]
+    outarr = arr * (1 - strength) + duo * strength
+    rng = _np.random.default_rng(7)
+    outarr = _np.clip(outarr + rng.normal(0, 0.018, outarr.shape[:2])[..., None], 0, 1)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray((outarr * 255).astype("uint8"), "RGB").save(out, quality=90, optimize=True)
+    return out
+
+
 if __name__ == "__main__":
     import sys
     q = " ".join(sys.argv[1:]) or "modern classroom students"

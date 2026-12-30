@@ -10,7 +10,7 @@ from typing import Any
 
 import art
 from deckkit import (CONTENT_BOTTOM, CW, H, ML, W, estimate_lines, has_fa, has_latin, hx, loc_num,
-                     pad2, text_width)
+                     pad2, rgb, text_width)
 
 
 # --------------------------------------------------------------------------- helpers
@@ -25,7 +25,9 @@ def _visual_spec(s: dict) -> dict | None:
     return None
 
 
-def _shadow(d, alpha: int = 22) -> dict:
+def _shadow(d, alpha: int = 22) -> dict | None:
+    if getattr(d, "flat", False):
+        return None
     return {"color": "#000000" if d.dark else hx(d.c["hero_bg"]), "alpha": alpha if d.dark else 9, "blur": 26, "dist": 8}
 
 
@@ -45,15 +47,53 @@ def _bc(base: str, weight: str, ink: str = "ink", en: str | None = None):
     return base[ink]
 
 
+def _flat_art_panel(d, slide, s, w: float = 4.4, y: float = 0.86, h: float = 5.82,
+                    name: str = "art-panel") -> float | None:
+    """Flat editorial print block: generated art in a crisp frame on the far side + accent rule."""
+    spec = _visual_spec(s) or {}
+    if spec.get("path") or spec.get("query"):
+        return None
+    x = d.x_end(w)
+    vis = d.resolve_visual(_visual_spec(s), w, h)
+    d.add_picture(slide.shapes, vis.path, x, y, w, h, name=name, radius=d.flat_radius, alt="")
+    edge = x + w - 0.07 if d.rtl else x
+    d.add_shape(slide.shapes, "rect", edge, y, 0.07, h, fill=d.c["secondary"], name=name + "-rule")
+    return x
+
+
+def _flat_cover_bg(d, slide, s, hero: bool = True, panel_w: float = 4.4):
+    """Solid-background editorial cover/closing base for flat themes.
+
+    Returns the panel x when generated art is shown in a print block (reduces the text
+    column width), else None. Photos keep a full-bleed layout with a uniform flat veil.
+    """
+    c = d.c
+    spec = _visual_spec(s) or {}
+    slide.background.fill.solid()
+    slide.background.fill.fore_color.rgb = rgb(c["hero_bg"])
+    if spec.get("path") or spec.get("query"):
+        d.background(slide, spec, flip=s.get("flip"))
+        veils = [(0, 0, W, H, 58), (0, H - 2.6, W, 2.6, 72)] if hero else [(0, 0, W, H, 62)]
+        for i, (x, y, w, h, a) in enumerate(veils):
+            d.add_shape(slide.shapes, "rect", x, y, w, h, fill=c["hero_bg"], alpha=a, name=f"veil-{i}")
+        return None
+    return _flat_art_panel(d, slide, s, panel_w, 0.86, 5.82, name="cover-art")
+
+
 # --------------------------------------------------------------------------- cover
 def lay_cover(d, slide, s, idx, total, hero):
     c = d.c
-    d.background(slide, _visual_spec(s) or None, flip=s.get("flip"))
-    if d.rtl:
-        d.scrim(slide, 0, 0, W, H, c["hero_bg"], 180, [(0, c["hero_bg"], 95), (42, c["hero_bg"], 85), (72, c["hero_bg"], 38), (100, c["hero_bg"], 9)], name="scrim-h")
+    panel_x = None
+    if d.flat:
+        panel_x = _flat_cover_bg(d, slide, s, hero=True, panel_w=float(s.get("art_width", 4.4)))
     else:
-        d.scrim(slide, 0, 0, W, H, c["hero_bg"], 0, [(0, c["hero_bg"], 95), (42, c["hero_bg"], 85), (72, c["hero_bg"], 38), (100, c["hero_bg"], 9)], name="scrim-h")
-    d.scrim(slide, 0, H - 2.7, W, 2.7, c["hero_bg"], 90, [(0, c["hero_bg"], 0), (100, c["hero_bg"], 88)], name="scrim-b")
+        d.background(slide, _visual_spec(s) or None, flip=s.get("flip"))
+        if d.rtl:
+            d.scrim(slide, 0, 0, W, H, c["hero_bg"], 180, [(0, c["hero_bg"], 95), (42, c["hero_bg"], 85), (72, c["hero_bg"], 38), (100, c["hero_bg"], 9)], name="scrim-h")
+        else:
+            d.scrim(slide, 0, 0, W, H, c["hero_bg"], 0, [(0, c["hero_bg"], 95), (42, c["hero_bg"], 85), (72, c["hero_bg"], 38), (100, c["hero_bg"], 9)], name="scrim-h")
+        d.scrim(slide, 0, H - 2.7, W, 2.7, c["hero_bg"], 90, [(0, c["hero_bg"], 0), (100, c["hero_bg"], 88)], name="scrim-b")
+    avail_w = CW - (float(s.get("art_width", 4.4)) + 0.55 if panel_x is not None else 0.0)
     d.chrome(slide, s, idx, total, hero=True)
 
     # eyebrow pill
@@ -72,12 +112,12 @@ def lay_cover(d, slide, s, idx, total, hero):
     title = s.get("title", "")
     tlen = len(title) if isinstance(title, str) else sum(len(str(r.get("text", "")) if isinstance(r, dict) else str(r)) for r in title)
     tsize = float(s.get("title_size") or (62 if tlen <= 42 else 54 if tlen <= 80 else 46))
-    tw_box = float(s.get("title_width", 8.7))
-    tparas = ([{"runs": title, "size": tsize, "weight": "extrabold", "color": c["hero_ink"], "line": 1.1}] if isinstance(title, list)
-              else [{"text": str(title), "size": tsize, "weight": "extrabold", "color": c["hero_ink"], "line": 1.1}])
+    tw_box = min(float(s.get("title_width", 8.7)), avail_w)
+    tparas = ([{"runs": title, "size": tsize, "weight": "extrabold", "color": c["hero_ink"], "line": 1.1, "face": "display"}] if isinstance(title, list)
+              else [{"text": str(title), "size": tsize, "weight": "extrabold", "color": c["hero_ink"], "line": 1.1, "face": "display"}])
     tlines = str(title).count("\n") + 1 if isinstance(title, str) else 1
-    if isinstance(title, str) and tlines == 1:
-        tlines = max(1, int(math.ceil(text_width(str(title), tsize, "extrabold") / max(1e-6, tw_box) - 0.03)))
+    if isinstance(title, str):
+        tlines = max(tlines, estimate_lines(str(title), tsize, max(1.0, tw_box), "extrabold"))
     th = max(1.15, min(3.0, tsize * 1.32 / 72 * tlines + 0.06))
     tb = d.add_text(slide.shapes, d.x_start(tw_box), y, tw_box, th, tparas, fit=True, anchor="top", min_scale=0.5, name="Title")
     d.a(tb, "float", 60, 520)
@@ -85,7 +125,7 @@ def lay_cover(d, slide, s, idx, total, hero):
 
     subtitle = s.get("subtitle")
     if subtitle:
-        sb = d.add_text(slide.shapes, d.x_start(min(7.6, CW)), y, min(7.6, CW), 0.85,
+        sb = d.add_text(slide.shapes, d.x_start(min(7.6, avail_w)), y, min(7.6, avail_w), 0.85,
                         [{"text": str(subtitle), "size": 17, "weight": "regular", "color": c["hero_muted"], "line": 1.5, "alpha": 96}],
                         fit=True, min_scale=0.7, name="Subtitle")
         d.a(sb, "fade", 70, 380)
@@ -103,7 +143,7 @@ def lay_cover(d, slide, s, idx, total, hero):
             wv = max(1.0, max(text_width(value, 14, "semibold"), text_width(label, 9.5, "medium")) * 1.12 + 0.24)
             items.append((label, value, wv))
         widths = [it[2] for it in items]
-        total_w = min(CW, sum(widths) + gap * (len(items) - 1))
+        total_w = min(avail_w, sum(widths) + gap * (len(items) - 1))
         pos = _fit_slots(d, widths, gap, total=total_w)
         my = 6.05
         first = True
@@ -230,7 +270,7 @@ def lay_section(d, slide, s, idx, total, hero):
         d.a(kt, "fade", 60, 300)
         y += 0.44
     title = s.get("title", "")
-    tb = d.add_text(slide.shapes, x, y, 7.7, 1.85, [{"text": str(title), "size": 48, "weight": "extrabold", "color": c["hero_ink"], "line": 1.14}], fit=True, min_scale=0.55, name="Title")
+    tb = d.add_text(slide.shapes, x, y, 7.7, 1.85, [{"text": str(title), "size": 48, "weight": "extrabold", "color": c["hero_ink"], "line": 1.14, "face": "display"}], fit=True, min_scale=0.55, name="Title")
     d.a(tb, "float", 70, 520)
     desc = s.get("desc") or s.get("lede")
     if desc:
@@ -272,11 +312,11 @@ def lay_statement(d, slide, s, idx, total, hero):
     author_y = bottom - (0.75 if (author and role) else 0.5)
     text = s.get("text", "")
     if isinstance(text, list):
-        paras = [{"runs": text, "size": s.get("size", 40), "weight": "extrabold", "color": c["ink"], "line": 1.34}]
+        paras = [{"runs": text, "size": s.get("size", 40), "weight": "extrabold", "color": c["ink"], "line": 1.34, "face": "display"}]
     else:
         tlen = len(str(text))
         base = float(s.get("size") or (42 if tlen <= 110 else 34 if tlen <= 190 else 27))
-        paras = [{"text": str(text), "size": base, "weight": "extrabold", "color": c["ink"], "line": 1.34}]
+        paras = [{"text": str(text), "size": base, "weight": "extrabold", "color": c["ink"], "line": 1.34, "face": "display"}]
     tb = d.add_text(slide.shapes, tx, y, tw, max(0.8, author_y - y - 0.22), paras, fit=True, anchor="top", min_scale=0.5, name="Statement")
     d.a(tb, "float", 60, 560)
 
@@ -309,13 +349,21 @@ def lay_cards(d, slide, s, idx, total, hero):
         x, w = pos[i % cols]
         y = top + (i // cols) * (ch + gap)
         hl = bool(it.get("highlight"))
+        # Design rule: highlight = tinted surface + colour bar + accent chip.
+        # Solid fill is opt-in (item.solid / slide.solid_highlight) for ONE key element.
+        solid = bool(it.get("solid") or (hl and s.get("solid_highlight")))
+        hp = d.hl(solid, it.get("tone")) if hl else None
         grp = d.group(slide.shapes)
         gs = grp.shapes
-        bg = c["primary"] if hl else c["surface"]
-        ink = c["primary_ink"] if hl else c["ink"]
-        mut = c["primary_ink"] if hl else c["muted"]
-        accent = c["secondary"] if hl else c["primary"]
-        d.add_shape(gs, "round", x, y, w, ch, fill=bg, radius=0.2, line=None if hl else c["line"], line_w=0.75, shadow=_shadow(d))
+        bg = hp["bg"] if hl else c["surface"]
+        ink = hp["ink"] if hl else c["ink"]
+        mut = hp["muted"] if hl else c["muted"]
+        accent = hp["accent"] if hl else c["primary"]
+        d.add_shape(gs, "round", x, y, w, ch, fill=bg, radius=0.05 if d.flat else 0.2,
+                    line=None if solid else c["line"], line_w=0.75, shadow=_shadow(d))
+        if hl and not solid:
+            bx = x + w - 0.08 if d.rtl else x
+            d.add_shape(gs, "rect", bx, y, 0.08, ch, fill=hp["bar"], name="card-bar")
         pad = 0.3 if w >= 2.9 else 0.26
         inner_w = w - 2 * pad
         cy = y + pad
@@ -324,27 +372,29 @@ def lay_cards(d, slide, s, idx, total, hero):
         if icon:
             chip = 0.64 if not compact else 0.56
             ix = x + pad if not d.rtl else x + w - pad - chip
-            d.add_shape(gs, "round", ix, cy, chip, chip, fill=(c["secondary"] if hl else c["primary_tint"]), radius=0.16)
-            d.icon(gs, str(icon), ix + chip * 0.26, cy + chip * 0.26, chip * 0.48, c["secondary_ink"] if hl else c["primary"])
+            chip_bg = hp["chip_bg"] if hl else c.get("primary_tint", c["primary"])
+            chip_ink = hp["chip_ink"] if hl else c["primary"]
+            d.add_shape(gs, "round", ix, cy, chip, chip, fill=chip_bg, radius=0.16 if not d.flat else 0.03)
+            d.icon(gs, str(icon), ix + chip * 0.26, cy + chip * 0.26, chip * 0.48, chip_ink)
             cy += chip + 0.28
         elif tag:
-            d.add_text(gs, x + pad, cy - 0.04, inner_w, 0.5, [{"text": str(tag), "size": 24, "weight": "bold", "color": accent, "align": "start", "line": 1.0}], fit=False)
+            d.add_text(gs, x + pad, cy - 0.04, inner_w, 0.5, [{"text": str(tag), "size": 24, "weight": "bold", "color": accent, "face": "display", "align": "start", "line": 1.0}], fit=False)
             cy += 0.56
         else:
-            d.add_shape(gs, "rect", x + pad, cy + 0.04, 0.46, 0.06, fill=accent)
+            bx = x + pad if not d.rtl else x + w - pad - 0.46
+            d.add_shape(gs, "rect", bx, cy + 0.04, 0.46, 0.06, fill=accent)
             cy += 0.3
         title = str(it.get("title", ""))
         ts = 20 if w >= 3.3 else (18.5 if w >= 2.9 else 17.5)
-        tb = d.add_text(gs, x + pad, cy, inner_w, 0.78, [{"text": title, "size": ts, "weight": "semibold", "color": ink, "line": 1.2}], fit=True, min_scale=0.72, name="CardTitle")
+        d.add_text(gs, x + pad, cy, inner_w, 0.78, [{"text": title, "size": ts, "weight": "semibold", "color": ink, "line": 1.2, "face": "display"}], fit=True, min_scale=0.78, name="CardTitle")
         cy += 0.84
         text = it.get("text") or it.get("desc")
         if text:
-            body_size = 13 if w >= 3.1 else 12.2
-            d.add_text(gs, x + pad, cy, inner_w, max(0.3, y + ch - pad - cy), [{"text": str(text), "size": body_size, "weight": "regular", "color": mut, "alpha": 92, "line": 1.5}], fit=True, min_scale=0.7, name="CardBody")
+            body_size = 13.2 if w >= 3.1 else 12.2
+            d.add_text(gs, x + pad, cy, inner_w, max(0.3, y + ch - pad - cy), [{"text": str(text), "size": body_size, "weight": "regular", "color": mut, "alpha": 92, "line": 1.5}], fit=True, min_scale=0.86, name="CardBody")
         if it.get("foot"):
             d.add_text(gs, x + pad, y + ch - pad - 0.3, inner_w, 0.3, [{"text": str(it["foot"]), "size": 10.5, "weight": "semibold", "color": accent, "align": "start", "line": 1.0}], fit=False)
         d.a(grp, "float", 80, 430)
-    return
 
 
 # --------------------------------------------------------------------------- features
@@ -365,22 +415,47 @@ def lay_features(d, slide, s, idx, total, hero):
     for i, it in enumerate(items):
         x, w = pos[i % cols]
         y = top + (i // cols) * (ch + gap)
+        hl = bool(it.get("highlight"))
+        solid = bool(it.get("solid") or (hl and s.get("solid_highlight")))
+        hp = d.hl(solid) if hl else None
         grp = d.group(slide.shapes)
         gs = grp.shapes
-        cell_bg = c["surface"] if d.dark else c["bg_alt"]
-        d.add_shape(gs, "round", x, y, w, ch, fill=cell_bg, radius=0.18, line=c["line"] if d.dark else None, line_w=0.75)
+        cell_bg = hp["bg"] if hl else (c["surface"] if d.dark else c.get("bg_alt", c["surface"]))
+        ink = hp["ink"] if hl else c["ink"]
+        mut = hp["muted"] if hl else c["muted"]
+        accent = hp["accent"] if hl else c["primary"]
+        d.add_shape(gs, "round", x, y, w, ch, fill=cell_bg, radius=0.05 if d.flat else 0.18,
+                    line=(None if (d.dark and not hl) or solid else c["line"]), line_w=0.75)
+        if hl and not solid:
+            bx = x + w - 0.07 if d.rtl else x
+            d.add_shape(gs, "rect", bx, y, 0.07, ch, fill=hp["bar"], name="feature-bar")
         pad = 0.28
-        isz = 0.6 if single else 0.44
-        ix = x + pad if not d.rtl else x + w - pad - isz
-        iy = y + pad + (0.06 if single else 0.0)
-        d.icon(gs, str(it.get("icon", "sparkles")), ix, iy, isz, c["primary"])
-        ty = iy + isz + (0.36 if single else 0.2)
-        ts = 19 if single else 15.8
-        th = 0.5 if single else 0.42
-        d.add_text(gs, x + pad, ty, w - 2 * pad, th, [{"text": str(it.get("title", "")), "size": ts, "weight": "semibold", "color": c["ink"], "line": 1.18}], fit=True, min_scale=0.75)
-        if it.get("text"):
-            by = ty + th + 0.06
-            d.add_text(gs, x + pad, by, w - 2 * pad, max(0.3, y + ch - pad - by), [{"text": str(it["text"]), "size": 13 if single else 11.6, "weight": "regular", "color": c["muted"], "line": 1.45}], fit=True, min_scale=0.72)
+        icon = str(it.get("icon", "sparkles"))
+        chip_bg = hp["chip_bg"] if hl else c.get("primary_tint", c["primary"])
+        chip_ink = hp["chip_ink"] if hl else c["primary"]
+        if single:
+            isz = 0.58
+            chip = 0.78
+            ix = x + pad if not d.rtl else x + w - pad - chip
+            d.add_shape(gs, "round", ix, y + pad, chip, chip, fill=chip_bg, radius=0.14 if not d.flat else 0.03)
+            d.icon(gs, icon, ix + (chip - isz) / 2, y + pad + (chip - isz) / 2, isz, chip_ink)
+            ty = y + pad + chip + 0.24
+            d.add_text(gs, x + pad, ty, w - 2 * pad, 0.5, [{"text": str(it.get("title", "")), "size": 18.5, "weight": "semibold", "color": ink, "face": "display", "line": 1.18}], fit=True, min_scale=0.8)
+            if it.get("text"):
+                by = ty + 0.56
+                d.add_text(gs, x + pad, by, w - 2 * pad, max(0.3, y + ch - pad - by), [{"text": str(it["text"]), "size": 12.8, "weight": "regular", "color": mut, "line": 1.45}], fit=True, min_scale=0.88)
+        else:
+            # horizontal row cell: icon chip at reading start, title beside it, body beneath
+            chip = 0.56
+            ix = x + pad if not d.rtl else x + w - pad - chip
+            d.add_shape(gs, "round", ix, y + pad, chip, chip, fill=chip_bg, radius=0.12 if not d.flat else 0.03)
+            d.icon(gs, icon, ix + chip * 0.24, y + pad + chip * 0.24, chip * 0.52, chip_ink)
+            tw = w - 2 * pad - chip - 0.18
+            tx = (x + pad) if d.rtl else (x + pad + chip + 0.18)
+            d.add_text(gs, tx, y + pad - 0.02, tw, chip + 0.04, [{"text": str(it.get("title", "")), "size": 16.2, "weight": "semibold", "color": ink, "face": "display", "line": 1.16}], anchor="middle", fit=True, min_scale=0.72)
+            if it.get("text"):
+                by = y + pad + chip + 0.16
+                d.add_text(gs, x + pad, by, w - 2 * pad, max(0.3, y + ch - pad - by), [{"text": str(it["text"]), "size": 11.8, "weight": "regular", "color": mut, "line": 1.45}], fit=True, min_scale=0.9)
         d.a(grp, "float", 65, 400)
 
 
@@ -484,7 +559,7 @@ def lay_stats(d, slide, s, idx, total, hero):
     for i, it in enumerate(items):
         x, w = pos[i]
         y, ch = top, bottom - top
-        hl = bool(it.get("highlight", i == 0))
+        hl = bool(it.get("highlight"))
         grp = d.group(slide.shapes)
         gs = grp.shapes
         bg = c["primary"] if hl else c["surface"]
@@ -612,66 +687,94 @@ def lay_split(d, slide, s, idx, total, hero):
 
 # --------------------------------------------------------------------------- compare
 def lay_compare(d, slide, s, idx, total, hero):
+    """Editorial magazine-spread comparison: asymmetric panels, no VS badge.
+
+    Highlight = tinted surface + colour bar; ``panel.solid`` / ``s.solid_highlight``
+    opts into a solid fill for the one key side.
+    """
     c = d.c
     top = max(d.header(slide, s, idx, total), 2.2)
     bottom = CONTENT_BOTTOM
     verdict = s.get("verdict")
     if verdict:
         bottom -= 0.78
-    gap = 0.92
-    pw = (CW - gap) / 2
-    pos = d.slots([pw, pw], gap)
+    gap = 0.56
+    avail = CW - gap
+    widths = [avail * 0.53, avail * 0.47]
+    pos = d.slots(widths, gap)
     panels = [s.get("left") or {}, s.get("right") or {}]
     for i, panel in enumerate(panels):
+        if not isinstance(panel, dict):
+            panel = {"title": str(panel)}
         x, w = pos[i]
         y, ph = top, bottom - top
-        hl = i == 1
+        hl = bool(panel.get("highlight"))
+        solid = bool(panel.get("solid") or (hl and s.get("solid_highlight")))
+        hp = d.hl(solid, panel.get("tone")) if hl else None
         grp = d.group(slide.shapes)
         gs = grp.shapes
-        bg = c["primary"] if hl else c["surface"]
-        ink = c["primary_ink"] if hl else c["ink"]
-        mut = ink if hl else c["muted"]
-        acc = c["secondary"] if hl else c["primary"]
-        d.add_shape(gs, "round", x, y, w, ph, fill=bg, radius=0.22, line=None if hl else c["line"], line_w=0.75, shadow=_shadow(d))
+        bg = hp["bg"] if hl else c["surface"]
+        ink = hp["ink"] if hl else c["ink"]
+        mut = hp["muted"] if hl else c["muted"]
+        acc = hp["accent"] if hl else c["primary"]
+        d.add_shape(gs, "round", x, y, w, ph, fill=bg, radius=0.05 if d.flat else 0.2,
+                    line=None if solid else c["line"], line_w=0.75, shadow=_shadow(d))
+        if hl and not solid:
+            bx = x + w - 0.09 if d.rtl else x
+            d.add_shape(gs, "rect", bx, y, 0.09, ph, fill=hp["bar"], name="compare-bar")
         pad = 0.36
-        # header
-        chip = 0.62
-        ix = x + pad if not d.rtl else x + w - pad - chip
-        chip_bg = (c["secondary"] if hl else c["primary_tint"])
-        d.add_shape(gs, "round", ix, y + pad, chip, chip, fill=chip_bg, radius=0.16)
-        d.icon(gs, str(panel.get("icon", "sparkles")), ix + chip * 0.26, y + pad + chip * 0.26, chip * 0.48, c["secondary_ink"] if hl else c["primary"])
-        hx0 = (ix + chip + 0.2) if not d.rtl else x + pad
-        hw = (x + w - pad - hx0) if not d.rtl else (ix - 0.2 - hx0)
-        d.add_text(gs, hx0, y + pad, hw, 0.62, [{"text": str(panel.get("title", "")), "size": 20, "weight": "semibold", "color": ink, "align": "start", "line": 1.15}], anchor="middle", fit=True, min_scale=0.75)
-        # items
+        ey = y + pad
+        tag = panel.get("tag") or panel.get("eyebrow")
+        if tag:
+            d.add_text(gs, x + pad, ey, w - 2 * pad, 0.28, [{"text": str(tag), "size": 10.5, "weight": "semibold", "color": acc, "align": "start", "line": 1.0}], fit=True, min_scale=0.8)
+            ey += 0.34
+        icon = panel.get("icon")
+        title = str(panel.get("title", ""))
+        tsize = float(panel.get("title_size") or (26 if len(title) <= 26 else 22))
+        tw_ = w - 2 * pad
+        tx_ = x + pad
+        if icon:
+            isz = 0.42
+            ix = x + pad if not d.rtl else x + w - pad - isz
+            d.icon(gs, str(icon), ix, ey + 0.04, isz, acc)
+            tw_ = w - 2 * pad - isz - 0.16
+            if not d.rtl:
+                tx_ = x + pad + isz + 0.16
+        d.add_text(gs, tx_, ey, tw_, 0.86, [{"text": title, "size": tsize, "weight": "extrabold", "color": ink, "align": "start", "line": 1.15, "face": "display"}], fit=True, min_scale=0.62, name="CompareTitle")
+        iy = ey + 0.86 + 0.14
+        d.add_shape(gs, "rect", x + pad, iy, w - 2 * pad, 0.012, fill=c["secondary"] if solid else c["line"], name="compare-rule")
+        iy += 0.22
         items = panel.get("items") or []
-        iy = y + pad + chip + 0.34
-        avail = y + ph - 0.28 - iy
         n = max(1, len(items))
-        lh = min(0.72, avail / n)
+        avail_h = y + ph - 0.26 - iy
+        lh = min(0.84, avail_h / n)
         for j, item in enumerate(items):
             ly = iy + j * lh
-            isz = 0.24
+            isz = 0.26
             ix2 = x + pad if not d.rtl else x + w - pad - isz
             d.icon(gs, "circle-check", ix2, ly + 0.05, isz, acc)
-            tx2 = (x + pad + 0.38) if not d.rtl else x + pad
-            tw2 = w - 2 * pad - 0.42
+            tx2 = (x + pad + 0.42) if not d.rtl else x + pad
+            tw2 = w - 2 * pad - 0.46
             txt = item if isinstance(item, str) else (item.get("text") or item.get("title") or "")
             weight = "semibold" if isinstance(item, dict) and item.get("title") else "regular"
-            d.add_text(gs, tx2, ly, tw2, lh - 0.06, [{"text": str(txt), "size": 13.2, "weight": weight, "color": ink if hl else (c["ink"]), "line": 1.4}], fit=True, min_scale=0.72)
+            d.add_text(gs, tx2, ly, tw2, lh - 0.08, [{"text": str(txt), "size": 13.4, "weight": weight, "color": c["ink"] if not hl else ink, "line": 1.4}], fit=True, min_scale=0.82)
+            if j < n - 1:
+                d.add_shape(gs, "rect", x + pad, ly + lh - 0.06, w - 2 * pad, 0.01, fill=ink, alpha=10)
         d.a(grp, "float", 90, 450)
-    # VS badge
-    vs = 0.86
-    vbg = d.add_shape(slide.shapes, "circle", W / 2 - vs / 2, top + 0.62, vs, vs, fill=c["secondary"], line=c["bg"], line_w=3.5, name="vs-badge")
-    vt = d.add_text(slide.shapes, W / 2 - vs / 2, top + 0.62, vs, vs, [{"text": "VS", "size": 16, "weight": "bold", "color": c["secondary_ink"], "align": "center", "line": 1.0, "runs": [{"text": "VS", "size": 16, "weight": "bold", "color": c["secondary_ink"], "script": "latin"}]}], anchor="middle", fit=False)
-    d.a(vbg, "zoom", 90, 360)
-    d.a(vt, "fade", 0, 240)
+    # small directional marker between the panels, top-aligned (replaces the VS badge)
+    mid = 0.34
+    mx = W / 2 - mid / 2
+    my = top + 0.46
+    d.add_shape(slide.shapes, "circle", mx, my, mid, mid, fill=c["bg"], line=c["line"], line_w=0.75, name="compare-marker")
+    d.icon(slide.shapes, "arrow-left" if d.rtl else "arrow-right", mx + 0.07, my + 0.07, 0.2, c["primary"])
     if verdict:
         vy = CONTENT_BOTTOM - 0.6
         grp = d.group(slide.shapes)
         gs = grp.shapes
-        d.add_shape(gs, "round", d.x_start(CW), vy, CW, 0.58, fill=c["bg_alt"] if not d.dark else c["surface"], radius=0.16, line=c["line"], line_w=0.75)
-        d.add_text(gs, d.x_start(CW) + 0.24, vy, CW - 0.48, 0.58, [{"text": str(verdict), "size": 12.8, "weight": "semibold", "color": c["ink"], "align": "center", "line": 1.2}], anchor="middle", fit=True, min_scale=0.8)
+        d.add_shape(gs, "round", d.x_start(CW), vy, CW, 0.58, fill=c.get("highlight_bg", c["bg_alt"]), radius=0.05 if d.flat else 0.16, line=None, line_w=0.75)
+        bar_x = d.x_start(CW) + CW - 0.09 if d.rtl else d.x_start(CW)
+        d.add_shape(gs, "rect", bar_x, vy, 0.09, 0.58, fill=c["primary"], name="verdict-bar")
+        d.add_text(gs, d.x_start(CW) + 0.3, vy, CW - 0.6, 0.58, [{"text": str(verdict), "size": 13, "weight": "semibold", "color": c["ink"], "align": "center", "line": 1.2}], anchor="middle", fit=True, min_scale=0.85)
         d.a(grp, "float", 90, 380)
 
 
@@ -798,44 +901,76 @@ def lay_team(d, slide, s, idx, total, hero):
 # --------------------------------------------------------------------------- closing
 def lay_closing(d, slide, s, idx, total, hero):
     c = d.c
-    d.background(slide, _visual_spec(s) or None, flip=s.get("flip"))
-    if d.rtl:
-        d.scrim(slide, 0, 0, W, H, c["hero_bg"], 180, [(0, c["hero_bg"], 92), (50, c["hero_bg"], 78), (100, c["hero_bg"], 30)], name="scrim-h")
+    panel_x = None
+    if d.flat:
+        panel_x = _flat_cover_bg(d, slide, s, hero=False, panel_w=float(s.get("art_width", 3.8)))
     else:
-        d.scrim(slide, 0, 0, W, H, c["hero_bg"], 0, [(0, c["hero_bg"], 92), (50, c["hero_bg"], 78), (100, c["hero_bg"], 30)], name="scrim-h")
-    d.scrim(slide, 0, 0, W, H, c["hero_bg"], 90, [(0, c["hero_bg"], 35), (55, c["hero_bg"], 0), (100, c["hero_bg"], 82)], name="scrim-v")
+        d.background(slide, _visual_spec(s) or None, flip=s.get("flip"))
+        if d.rtl:
+            d.scrim(slide, 0, 0, W, H, c["hero_bg"], 180, [(0, c["hero_bg"], 92), (50, c["hero_bg"], 78), (100, c["hero_bg"], 30)], name="scrim-h")
+        else:
+            d.scrim(slide, 0, 0, W, H, c["hero_bg"], 0, [(0, c["hero_bg"], 92), (50, c["hero_bg"], 78), (100, c["hero_bg"], 30)], name="scrim-h")
+        d.scrim(slide, 0, 0, W, H, c["hero_bg"], 90, [(0, c["hero_bg"], 35), (55, c["hero_bg"], 0), (100, c["hero_bg"], 82)], name="scrim-v")
+    if panel_x is None:
+        px, aw = 0.0, W
+    else:
+        # keep the centered composition inside the margins of the free area
+        pw = float(s.get("art_width", 3.8))
+        px = (pw + ML + 0.45) if d.rtl else ML
+        aw = W - px - ML - (0.45 if not d.rtl else 0.0)
     d.chrome(slide, s, idx, total, hero=True)
 
-    # centered composition
+    # centered composition inside the free area
     if s.get("eyebrow"):
-        eb = d.add_text(slide.shapes, 0, 1.62, W, 0.36, [{"text": str(s["eyebrow"]), "size": 12.5, "weight": "semibold", "color": c["secondary"], "align": "center", "line": 1.0}], fit=False)
+        eb = d.add_text(slide.shapes, px, 1.62, aw, 0.36, [{"text": str(s["eyebrow"]), "size": 12.5, "weight": "semibold", "color": c["secondary"], "align": "center", "line": 1.0}], fit=False)
         d.a(eb, "fade", 0, 300)
-    bar = d.add_shape(slide.shapes, "rect", W / 2 - 0.34, 2.2, 0.68, 0.07, fill=c["secondary"])
+    bar = d.add_shape(slide.shapes, "rect", px + aw / 2 - 0.34, 2.2, 0.68, 0.07, fill=c["secondary"])
     d.a(bar, "wipe_right" if not d.rtl else "wipe_left", 50, 320)
     title = s.get("title") or ("متشکریم" if d.lang == "fa" else "Thank you")
-    tb = d.add_text(slide.shapes, 1.6, 2.42, W - 3.2, 1.3, [{"text": str(title), "size": float(s.get("title_size") or 62), "weight": "extrabold", "color": c["hero_ink"], "align": "center", "line": 1.1}], fit=True, min_scale=0.5, name="Title")
+    tm = min(1.6, max(0.5, (aw - 6.2) / 2))
+    tsize = float(s.get("title_size") or 62)
+    ttw = aw - 2 * tm
+    tlines = max(1, estimate_lines(str(title), tsize, ttw, "extrabold"))
+    th = tlines * tsize * 1.12 / 72 + 0.06
+    tb = d.add_text(slide.shapes, px + tm, 2.36, ttw, th, [{"text": str(title), "size": tsize, "weight": "extrabold", "color": c["hero_ink"], "align": "center", "line": 1.1, "face": "display"}], fit=True, min_scale=0.55, name="Title")
     d.a(tb, "float", 60, 540)
     subtitle = s.get("subtitle")
     if subtitle:
-        sb = d.add_text(slide.shapes, 2.2, 3.82, W - 4.4, 0.8, [{"text": str(subtitle), "size": 16.5, "weight": "regular", "color": c["hero_muted"], "align": "center", "line": 1.5}], fit=True, min_scale=0.72)
+        sm = min(2.2, max(0.6, (aw - 5.4) / 2))
+        sy = 2.36 + th + 0.14
+        sb = d.add_text(slide.shapes, px + sm, sy, aw - 2 * sm, 0.8, [{"text": str(subtitle), "size": 16.5, "weight": "regular", "color": c["hero_muted"], "align": "center", "line": 1.5}], fit=True, min_scale=0.72)
         d.a(sb, "fade", 70, 380)
     contacts = s.get("contacts") or s.get("meta") or []
     if contacts:
         gap = 0.24
-        rows = []
+        entries = []
         for ct in contacts:
             if isinstance(ct, dict):
                 icon, value = ct.get("icon", "sparkles"), str(ct.get("value") or ct.get("label") or "")
             else:
                 icon, value = "sparkles", str(ct)
-            wv = text_width(value, 12.5, "medium") * 1.1 + 1.35
-            rows.append((icon, value, wv))
-        widths = [r[2] for r in rows]
-        total_w = min(CW, sum(widths) + gap * (len(rows) - 1))
-        x0 = (W - total_w) / 2
+            entries.append((icon, value))
+        avail = aw - 0.4
+        # shrink the label size step by step so every pill stays on one line
+        cfs = 12.0 if aw >= 10 else 11.0
+        nd = len(entries)
+        cands = [cfs] + [c for c in (10.6, 10.1, 9.6, 9.2) if c < cfs]
+        widths = []
+        for cand in cands:
+            cfs = cand
+            widths = [text_width(v, cfs, "medium") + 1.15 for _, v in entries]
+            if sum(widths) + gap * (nd - 1) <= avail:
+                break
+        raw = sum(widths) + gap * (nd - 1)
+        if raw > avail:
+            f = (avail - gap * (nd - 1)) / max(0.1, sum(widths))
+            widths = [w * f for w in widths]
+        rows = [(icon, value) for icon, value in entries]
+        total_w = sum(widths) + gap * (nd - 1)
+        x0 = px + (aw - total_w) / 2
         pos = _fit_slots(d, widths, gap, x=x0, total=total_w)
-        cy = 5.35
-        for (icon, value, _), (x, w) in zip(rows, pos):
+        cy = 5.32
+        for (icon, value), (x, w) in zip(rows, pos):
             grp = d.group(slide.shapes)
             gs = grp.shapes
             d.add_shape(gs, "pill", x, cy, w, 0.62, fill=c["hero_ink"], alpha=10, line=c["hero_ink"], line_alpha=24, line_w=0.75)
@@ -843,7 +978,7 @@ def lay_closing(d, slide, s, idx, total, hero):
             d.icon(gs, icon, ix, cy + 0.19, 0.24, c["secondary"])
             tx = (x + 0.62) if not d.rtl else x + 0.24
             tw = w - 0.92
-            d.add_text(gs, tx, cy, tw, 0.62, [{"text": value, "size": 12.5, "weight": "medium", "color": c["hero_ink"], "align": "start", "line": 1.0}], anchor="middle", fit=True, min_scale=0.78)
+            d.add_text(gs, tx, cy, tw, 0.62, [{"text": value, "size": cfs, "weight": "medium", "color": c["hero_ink"], "align": "start", "line": 1.0}], anchor="middle", fit=True, min_scale=0.62)
             d.a(grp, "fade", 80, 340)
 
 
@@ -866,7 +1001,12 @@ LAYOUTS = {
 }
 
 # Research-backed pattern layouts live in their own module to keep this file
-# readable; they register into the same registry.
+# readable; they register into the same registry. Editorial / composition-engine
+# layouts live in ``editorial.py``.
 from patterns import PATTERN_LAYOUTS  # noqa: E402
+from editorial import EDITORIAL_LAYOUTS  # noqa: E402
+from layouts_custom import CUSTOM_LAYOUTS  # noqa: E402
 
 LAYOUTS.update(PATTERN_LAYOUTS)
+LAYOUTS.update(EDITORIAL_LAYOUTS)
+LAYOUTS.update(CUSTOM_LAYOUTS)
