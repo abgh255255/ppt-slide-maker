@@ -8,7 +8,7 @@ archetypes used in a deliberate rhythm.
 ## Canvas & grid
 
 - 16:9, **13.333 × 7.5 in** (EMU-precise). No 4:3 support.
-- Side margins **0.72 in**; content width **CW = 11.933 in**.
+- Side margins **0.72 in**; content width **CW = 11.893 in** (W − 2 × 0.72; the 16:9 canvas is 13.333 in wide).
 - Header zone: `eyebrow` at y = 0.98, `title` at 31 pt extrabold (≤ 0.92 in tall, single
   line; it auto-shrinks if longer), `lede` 13.5 pt muted under it. Layouts return the
   y where content may start (2.15-2.2 in typically).
@@ -136,6 +136,29 @@ Hero slides draw chrome in `hero_*` colours and a larger mark; content slides us
 | `team` | 3-4 cards with circular avatar (photo or initials), name, role, note, vertically centred block | cards Float Up 85 ms apart |
 | `closing` | Hero background, centred eyebrow + accent bar + 62 pt title + subtitle, glass contact pills with icons | eyebrow → bar → title → subtitle → pills |
 
+### Pattern pack layouts (12 additions, 27 layouts total)
+
+All twelve are content-style layouts (they never switch to the dark hero palette), built
+in `scripts/patterns.py`. They reuse the same header, `x_start`/`x_end`/`slots` grid,
+theme tokens, alt-text rules and grouped entrance animations as the core layouts. The
+full field tables are in `spec-schema.md`; the 100-pattern research catalog that maps
+each layout to real-world usage is in `slide-patterns.md`.
+
+| Layout | Composition | Motion (default) |
+|---|---|---|
+| `quote` | Rounded portrait media at reading start; large pull-quote at reading end with kicker, accent rule, name/role/source pinned to the bottom | media fade → quote float → attribution |
+| `bento` | 4×2 tile grid; first tile defaults to a 2×2 inverted hero, other tiles 1×1 (icon, tag, value/unit, title, text); optional image tiles with bottom scrim; explicit `cols`/`rows` spans | hero tile float → supporting tiles staggered ~60 ms |
+| `matrix` | Rounded panel with vertical/horizontal axes, arrows, low/high captions and axis labels; four quadrant cards in reading order (top-start → bottom-end), optional dark/glass insight column; numeric `x`/`y` chips for placement | panel fade → quadrant cards float 70 ms apart |
+| `funnel` | Centred tapering stage bars proportional to value, label at reading start and value at reading end, auto conversion chips between stages; optional side insight panel | stage bars wipe/float top → bottom → insight |
+| `pyramid` | 3–6 widening layers from apex to base, numbered level circles, centred labels, optional value at reading end and a numbered description column or side insight | layers float apex → base → notes |
+| `roadmap` | Gantt drawn from shapes: period header + vertical grid lines, task/owner column at reading start, bars with progress overlay, milestone diamonds, optional today line and legend | grid/axis fade → rows float top → bottom |
+| `waterfall` | Shape bridge chart: total bars anchored at zero, delta bars floating from the running total, connectors between steps, value + label per bar, increase/decrease/total legend | bars rise in sequence → connectors fade |
+| `cycle` | Four cards at top/end/bottom/start around a ring with direction badges and a centre stat disc (kicker/value/label); any non-4 count becomes a clean card grid with the centre stat in a bottom strip | centre zoom → cards float around the loop |
+| `gallery` | Mosaic of 1–8 rounded image/art tiles (4 → 2×2, 5 → 2×2 hero + four tiles, 6 → 3×2, 7 → custom span, 8 → 4×2); bottom gradient scrim carries tag, title and caption | tiles fade/float in order → caption overlays |
+| `beforeafter` | Two large rounded image/art panels (Before at reading start, After at reading end) with label pills, bottom scrim titles/captions, central arrow badge and optional verdict bar | before fade → after fade → badge zoom → verdict |
+| `kpi` | 4 tall metric tiles in one row (5–8 in a compact 4×2 grid): label, big value + unit, delta chip, editable sparkline, goal progress bar, note; first tile inverted; optional footnote | tiles float 70 ms apart → sparklines/progress reveal |
+| `cta` | Header + 1–4 numbered action cards (icon, title, text, owner/due footer) and a full-width primary action bar with a button pill and note/contact line; 5+ actions fall back to a grid | cards float → action bar wipe/float |
+
 ### Rhythm recipes
 
 - **Business report (12-16):** cover → agenda → 3-4 sections, each followed by 2-3
@@ -149,6 +172,15 @@ Hero slides draw chrome in `hero_*` colours and a larger mark; content slides us
   chart + split with figures → table (results) → closing.
 - **Short update (5-7):** cover → stats → cards (highlights) → chart or table →
   steps (next) → closing.
+- **Modern report / pattern mix (12-16):** cover → bento (at a glance) → chart with
+  highlight + callout → beforeafter (transformation) → roadmap (Gantt) → waterfall
+  (bridge) → matrix (priorities) → kpi (dashboard) → quote (voice of customer) →
+  gallery (evidence) → cta (next steps).
+- **Pattern mini-arcs:** use `gate`-free conceptual sequences such as
+  `funnel → kpi` (pipeline → results), `pyramid → roadmap` (operating model → plan),
+  `cycle → kpi` (rhythm → metrics), `matrix → cta` (prioritize → decide),
+  `quote → beforeafter` (testimonial → proof). Keep one highlighted element per slide:
+  one hero bento tile, one inverted quadrant, one accent stage, one highlighted KPI.
 
 Never put two of the same layout back-to-back (two `chart` slides that tell one
 before/after argument are the one exception). Put a `section` or `statement` between
@@ -171,8 +203,16 @@ enough (one inverted card, one accent column, one verdict bar).
 - Don't shrink font sizes below the type scale to make text fit — cut text.
 - Don't put shadows on flat cells (`features`) or on small pills; shadows are for
   cards/media/floating elements only (already handled by the layouts).
-- Don't mix generated art and stock photos on the same slide.
+- Don't mix generated art and stock photos on the same slide. This also applies inside a
+  `gallery`/`bento` mosaic: give every tile the same visual family (all art, or all
+  supplied photos).
 - Don't add emoji as icons; use Lucide icon names.
+- Don't put paragraphs into `matrix` quadrants, `funnel` stages, `pyramid` layers or
+  `roadmap` tasks; those are scannable labels with at most one short line of support.
+- Don't flatten charts to images: use native `chart` options (`highlight_point`,
+  `highlight_series`, `callout`, stacked/scatter) and shape-drawn charts
+  (`waterfall`, `kpi` sparklines, `roadmap`) only where PowerPoint has no native
+  equivalent; they stay editable shapes.
 - Don't use more than 2 font families/weights beyond the defined mapping, and never
   introduce a new typeface.
 

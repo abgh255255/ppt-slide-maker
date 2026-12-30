@@ -12,7 +12,9 @@
 
 - **محتوا به اسلاید.** عامل محتوا را تحلیل می‌کند، خط داستان را می‌چیند، برای هر ایده چیدمان مناسب انتخاب می‌کند و یک فایل مشخصات JSON فشرده می‌نویسد؛ سازنده آن را به اسلاید تبدیل می‌کند.
 - **اول سه سبک پیشنهادی.** اگر سبک از قبل مشخص نباشد، عنوان واقعی کاربر را در سه تم متفاوت کنار هم نشان می‌دهد و فقط بعد از انتخاب کاربر شروع به ساخت می‌کند.
-- **۱۵ چیدمان:** `cover`، `agenda`، `section`، `statement`، `cards`، `features`، `steps`، `timeline`، `stats`، `split`، `compare`، `chart`، `table`، `team`، `closing`.
+- **۲۷ چیدمان:** ۱۵ چیدمان پایه (`cover`، `agenda`، `section`، `statement`، `cards`، `features`، `steps`، `timeline`، `stats`، `split`، `compare`، `chart`، `table`، `team`، `closing`) به‌علاوهٔ ۱۲ چیدمان الگوییِ پژوهش‌محور: `quote`، `bento`، `matrix`، `funnel`، `pyramid`، `roadmap` (گانت)، `waterfall` (نمودار پل با شکل‌ها)، `cycle`، `gallery` (موزاییک)، `beforeafter`، `kpi` (دلتا + اسپارک‌لاین + نوار هدف) و `cta` (گام‌های بعدی + نوار اقدام).
+- **کاتالوگ ۱۰۰ الگوی اسلاید.** فایل [`slide-maker/references/slide-patterns.md`](slide-maker/references/slide-patterns.md) صد مدل اسلاید مدرن را در ۱۰ دسته مستند می‌کند — ترکیب‌بندی، جای متن، اجزا، منبع و دقیقاً همان چیدمان یا قابلیت slide-maker که آن را پیاده می‌کند.
+- **ارتقای نمودارها.** نمودارهای بومی `stacked_column`، `stacked_bar`، `stacked100_column`، `stacked100_bar` و `scatter`؛ گزینه‌های `highlight_point` / `highlight_series` که همه‌چیز جز دادهٔ اصلی را خاموش می‌کنند؛ برچسب‌های سفارشی بومی با `callout`؛ کنترل `gridlines`، محدودهٔ محورها، نمایش/پنهان محور مقدار، جای راهنما و تایپوگرافی برچسب‌ها. کارت‌های `kpi` اسپارک‌لاین‌های قابل‌ویرایش با freeform دارند.
 - **۸ تم** با مجموعهٔ کامل رنگ‌های معنایی، روشن و تیره؛ تغییر تم با یک کلمه.
 - **انیمیشن آماده.** هر چیدمان ورود مرحله‌ای مخصوص خود دارد؛ اسلاید اول با Fade می‌آید و اسلایدهای بعدی با **Morph** وارد می‌شوند؛ نشان مربعی برند روی اسلایدها سُر می‌خورد و نوار پیشرفت پایین صفحه بلندتر می‌شود.
 - **تصویر برای هر اسلاید.** تصاویر خود کاربر، عکس‌های با مجوز آزاد (Unsplash / Openverse / Wikimedia)، آثار گرافیکی تولیدی و قطعی (۶ سبک، از جمله هندسهٔ گره‌چینی ایرانی) و ۱۵۶ آیکون Lucide.
@@ -29,9 +31,9 @@ ppt-slide-maker/
 ├── slide-maker/              # خود اسکیل — این پوشه را در پوشهٔ اسکیل‌های عامل خود کپی کنید
 │   ├── SKILL.md              # توضیح فعال‌سازی و روند کار برای عامل
 │   ├── scripts/              # سازنده، چیدمان‌ها، انیمیشن، تصاویر، بازبینی، پیشنهاد سبک
-│   ├── references/           # طرح‌وارهٔ مشخصات، سیستم طراحی، انیمیشن، تصاویر، فارسی/RTL، روند کار، چک‌لیست QA
+│   ├── references/           # طرح‌وارهٔ مشخصات، سیستم طراحی، کاتالوگ ۱۰۰ الگو، انیمیشن، تصاویر، فارسی/RTL، روند کار، چک‌لیست QA
 │   ├── assets/               # themes.json، فونت‌های وزیرمتن و Poppins (OFL)، ۱۵۶ آیکون Lucide (ISC)
-│   ├── examples/             # نمونهٔ مشخصات: strategy-fa (۱۶ اسلاید)، pitch-en (۱۴ اسلاید)، brief پیشنهاد سبک
+│   ├── examples/             # نمونهٔ مشخصات: strategy-fa (۱۶)، pitch-en (۱۴)، patterns-fa/en (هرکدام ۱۶)، brief پیشنهاد سبک
 │   └── evals/                # سناریوهای ارزیابی و انتظارات
 ├── demos/                    # ارائه‌های نمونهٔ ساخته‌شده (.pptx)
 ├── docs/                     # تصاویر پیش‌نمایش برای همین راهنماها
@@ -46,13 +48,19 @@ ppt-slide-maker/
 |---|---|---|---|---|---|
 | نقشه راه تحول دیجیتال (آرمان‌گستر) | فارسی، راست‌به‌چپ | ۱۶ — همهٔ ۱۵ چیدمان | `saffron-teal` | ۱۵ Morph، ۱۶ اسلاید انیمیشن‌دار | [`demos/strategy-fa.pptx`](demos/strategy-fa.pptx) |
 | پیچ سرمایهٔ Ledgerly (هوش مصنوعی مالی) | انگلیسی، چپ‌به‌راست | ۱۴ | `violet-future` | ۱۳ Morph، ۱۴ اسلاید انیمیشن‌دار | [`demos/pitch-en.pptx`](demos/pitch-en.pptx) |
+| الگوهای مدرن اسلاید (نمایش فارسی) | فارسی، راست‌به‌چپ | ۱۶ — هر ۱۲ چیدمان الگویی + ۳ نمودار | `violet-future` | ۱۵ Morph، ۱۶ اسلاید انیمیشن‌دار | [`demos/patterns-fa.pptx`](demos/patterns-fa.pptx) |
+| الگوهای مدرن اسلاید (انگلیسی) | انگلیسی، چپ‌به‌راست | ۱۶ — هر ۱۲ چیدمان الگویی + ۳ نمودار | `saffron-teal` | ۱۵ Morph، ۱۶ اسلاید انیمیشن‌دار | [`demos/patterns-en.pptx`](demos/patterns-en.pptx) |
 | پیشنهاد سبک — ۳ جهت برای جلد | فارسی | ۳ جلد | ۳ تم | فقط Fade | [`demos/style-proposals.pptx`](demos/style-proposals.pptx) |
 
-مشخصات منبع: [`slide-maker/examples/strategy-fa/deck.json`](slide-maker/examples/strategy-fa/deck.json) و [`slide-maker/examples/pitch-en/deck.json`](slide-maker/examples/pitch-en/deck.json). هر دو ارائه در پاورپوینت دسکتاپ رندر و اسلاید به اسلاید بازبینی شده‌اند.
+مشخصات منبع: [`slide-maker/examples/strategy-fa/deck.json`](slide-maker/examples/strategy-fa/deck.json)، [`slide-maker/examples/pitch-en/deck.json`](slide-maker/examples/pitch-en/deck.json)، [`slide-maker/examples/patterns-fa/deck.json`](slide-maker/examples/patterns-fa/deck.json) و [`slide-maker/examples/patterns-en/deck.json`](slide-maker/examples/patterns-en/deck.json). هر چهار ارائه در پاورپوینت دسکتاپ رندر و اسلاید به اسلاید بازبینی شده‌اند؛ دو ارائهٔ الگو در `validate_pptx.py --strict` با ۰ خطا و ۰ هشدار قبول شده‌اند.
 
 | پیچ انگلیسی | پیشنهاد سبک |
 |---|---|
 | ![پیش‌نمایش پیچ انگلیسی](docs/preview-pitch-en.jpg) | ![برگهٔ پیشنهاد سبک](docs/preview-styles.jpg) |
+
+| بستهٔ الگو — فارسی، راست‌به‌چپ | بستهٔ الگو — انگلیسی، چپ‌به‌راست |
+|---|---|
+| ![پیش‌نمایش بستهٔ الگوی فارسی](docs/preview-patterns-fa.jpg) | ![پیش‌نمایش بستهٔ الگوی انگلیسی](docs/preview-patterns-en.jpg) |
 
 ## پیش‌نیازها
 
@@ -96,6 +104,10 @@ python scripts/propose_styles.py --brief examples/proposals/brief.json --out-dir
 
 # ۲. ساخت ارائهٔ انتخاب‌شده (بررسی‌های ایستا بلافاصله بعد از ساخت اجرا می‌شوند)
 python scripts/build_deck.py examples/strategy-fa/deck.json -o out/strategy-fa.pptx --theme saffron-teal --validate
+
+# ۲ب. اختیاری: گشتی در ۱۲ چیدمان الگویی و گزینه‌های تازهٔ نمودار در هر دو جهت
+python scripts/build_deck.py examples/patterns-en/deck.json -o out/patterns-en.pptx --validate
+python scripts/build_deck.py examples/patterns-fa/deck.json -o out/patterns-fa.pptx --validate
 
 # ۳. رندر با پاورپوینت واقعی، بررسی و گرفتن برگهٔ تماس
 python scripts/render_qa.py out/strategy-fa.pptx --dpi 110 --cols 4 --thumb-width 560
@@ -162,6 +174,25 @@ python scripts/theme_audit.py --quiet
 | `table` | داده‌های ساخت‌یافته | `columns[]`، `rows[][]`، `col_widths[]`، `highlight_row`، `note` |
 | `team` | ۳ تا ۴ نفر | `items[{name, role, note, photo}]` |
 | `closing` | تشکر و قدم بعدی (هیروی تیره) | `eyebrow`، `title`، `subtitle`، `contacts[{icon, value}]` |
+
+### چیدمان‌های الگویی (۱۲ افزوده)
+
+| چیدمان | برای چه | فیلدهای کلیدی |
+|---|---|---|
+| `quote` | نقل‌قول مشتری / بازخورد / معرفی رهبر | `quote`، `name`، `role`، `source`، تصویر پرتره |
+| `bento` | ۴ تا ۸ نکتهٔ برجسته در شبکهٔ کاشی | `items[{icon, tag, value, unit, title, text, highlight, image, cols, rows}]` |
+| `matrix` | اولویت‌بندی ۲×۲ با محورها + نتیجه‌گیری | `x_axis`، `y_axis`، `items[{tag, title, text, highlight, x, y}]`، `insight` |
+| `funnel` | مراحل تبدیل با نرخ‌های تبدیل | `items[{label, value, unit, highlight}]`، `insight` |
+| `pyramid` | سلسله‌مراتب / پشتهٔ قابلیت، ۳ تا ۶ لایه | `items[{label, value, text, num}]`، `insight` |
+| `roadmap` | برنامهٔ گانت با پیشرفت، نقاط عطف و خط امروز | `periods[]`، `today`، `items[{label, owner, start, end, progress, milestone}]` |
+| `waterfall` | پل از یک عدد کل به عدد کل دیگر (با شکل‌ها) | `items[{label, value, total, label_value}]`، `y_min`، `y_max` |
+| `cycle` | چرخهٔ ۴ مرحله‌ای حول یک عدد مرکزی | `center`، `items[{icon, title, text, highlight}]` |
+| `gallery` | موزاییک ۱ تا ۸ تصویر/هنر با عنوان و توضیح | `items[{title, caption, tag, image or art, seed, alt}]` |
+| `beforeafter` | تحول «قبل ← بعد» تصویرمحور | `before`، `after`، `verdict` |
+| `kpi` | کاشی‌های داشبورد: دلتا، اسپارک‌لاین، نوار هدف | `items[{label, value, unit, delta, delta_dir, sparkline, progress, note, icon}]` |
+| `cta` | گام‌های بعدی با مالک و تاریخ + نوار اقدام | `items[{title, text, owner, due, icon}]`، `action{label, note}` |
+
+هر ۱۲ چیدمان، محتوایی‌اند (هیرو نیستند) و قرینه‌سازی RTL/LTR، رنگ‌های تم، متن جایگزین، گروه‌بندی انیمیشن مرحله‌ای و اجزای سازگار با Morph دارند. جدول فیلدها: [`slide-maker/references/spec-schema.md`](slide-maker/references/spec-schema.md)؛ یادداشت‌های ترکیب‌بندی: [`slide-maker/references/design-system.md`](slide-maker/references/design-system.md)؛ منبع پژوهش: [`slide-maker/references/slide-patterns.md`](slide-maker/references/slide-patterns.md).
 
 هر اسلاید این فیلدها را هم می‌پذیرد: `section`، `notes`، `eyebrow`، `lede`، `image` / `art` / `seed`، `theme` (تم متفاوت فقط برای همان اسلاید)، `morph_ms`، `motion` و `morph`. فهرست کامل: [`slide-maker/references/spec-schema.md`](slide-maker/references/spec-schema.md).
 
@@ -235,15 +266,16 @@ python scripts/theme_audit.py --quiet
 - **پشتیبانی Morph:** پاورپوینت ۲۰۱۹/۳۶۵ به بالا. نسخه‌های قدیمی‌تر Fade جایگزین را پخش می‌کنند؛ Google Slides یا Keynote ممکن است Morph را حذف کنند.
 - **فونت‌ها در فایل جاسازی نمی‌شوند** و به‌صورت محلی نصب می‌شوند. روی سیستم دیگر باید وزیرمتن و Poppins نصب شود یا ممکن است متن‌ها کمی جابه‌جا شوند.
 - **جستجوی عکس تلاش‌به‌مقدور است** و سهمیه دارد (Openverse ناشناس)؛ هنر تولیدی همیشه جایگزین در دسترس است.
-- **۱۵ چیدمان ثابت در ابعاد ۱۶:۹.** طراحی آزاد روی بوم، نسبت ۴:۳ یا تصویرسازی اختصاصی در سازنده نیست — بعد از تحویل در پاورپوینت ویرایش کنید.
-- **محدودیت طول متن واقعی است.** کارت‌ها و عنوان‌هایی که متن خیلی بیشتری لازم دارند باید به `split`، `table`، `statement` یا بولت‌های `chart` منتقل شوند، نه اینکه فونت زیر مقیاس طراحی کوچک شود.
+- **۲۷ چیدمان ثابت در ابعاد ۱۶:۹** (۱۵ پایه + ۱۲ الگویی). طراحی آزاد روی بوم، نسبت ۴:۳ یا تصویرسازی اختصاصی در سازنده نیست — بعد از تحویل در پاورپوینت ویرایش کنید.
+- **نمودار پراکندگی برچسب داده ندارد.** `chart.type: "scatter"` بومی و قابل‌ویرایش است و محدودهٔ محور و استایل نشانگر را می‌پذیرد، اما در OOXML نمودار `scatterChart` سطح `dLbls` ندارد؛ نقاط بی‌برچسب می‌مانند. از ستون بینش، برچسب محورها یا چیدمان `matrix` برای ربع‌های برچسب‌دار استفاده کنید.
+- **محدودیت طول متن واقعی است.** کارت‌ها و عنوان‌هایی که متن خیلی بیشتری لازم دارند باید به `split`، `table`، `statement`، بولت‌های `chart` یا کارت‌های `cta` منتقل شوند، نه اینکه فونت زیر مقیاس طراحی کوچک شود.
 - **پشتیبانی از قالب فقط «به ارث بردن» است، نه تبدیل.** `--base` مستر/چیدمان‌ها/تم قالب را نگه می‌دارد و اسلایدهایش را حذف می‌کند؛ رنگ‌ها و فونت‌های تم‌های خود slide-maker همچنان متن و شکل‌ها را رنگ می‌کنند و بوم به ۱۶:۹ اجبار می‌شود.
 - **بررسی سرریز ایستا تقریبی است** (بر پایهٔ معیار فونت‌های همراه) — پیش‌غربال خوبی است، نه جایگزین دیدن رندر واقعی پاورپوینت.
 - **`edit_deck.py` متن، یادداشت، رنگ، جای شکل، متن جایگزین و ترتیب اسلایدها را ویرایش می‌کند**؛ نمودار/جدول تازه نمی‌سازد و گروه‌بندی‌ها را بازنمی‌چیند (برای آن از مشخصات و سازنده استفاده کنید).
 
 ## ارزیابی‌ها
 
-فایل [`slide-maker/evals/evals.json`](slide-maker/evals/evals.json) پنج سناریوی آزمون با انتظارات دارد: درخواست کسب‌وکار فارسی که باید از دروازهٔ انتخاب سبک بگذرد، پیچ استارتاپ انگلیسی که عامل خودش تم را انتخاب می‌کند، تبدیل گزارش پژوهشی به ارائهٔ کنفرانسی، درخواست بازطراحی بصری همراه با انتقال نرم، و ویرایش درجای یک ارائهٔ موجود (تغییر عنوان، پنهان‌کردن، تکثیر و متن جایگزین) بدون ساخت دوباره.
+فایل [`slide-maker/evals/evals.json`](slide-maker/evals/evals.json) شش سناریوی آزمون با انتظارات دارد: درخواست کسب‌وکار فارسی که باید از دروازهٔ انتخاب سبک بگذرد، پیچ استارتاپ انگلیسی که عامل خودش تم را انتخاب می‌کند، تبدیل گزارش پژوهشی به ارائهٔ کنفرانسی، درخواست بازطراحی بصری همراه با انتقال نرم، ویرایش درجای یک ارائهٔ موجود (تغییر عنوان، پنهان‌کردن، تکثیر و متن جایگزین) بدون ساخت دوباره، و مرور استراتژی فارسی راست‌به‌چپ که باید از چیدمان‌های الگویی (`roadmap`، `kpi`، `matrix`، `quote`، `cta`) و نمودارهای حاشیه‌نویسی‌شدهٔ کاتالوگ ۱۰۰ الگویی استفاده کند.
 
 ## اعتبارها و مجوزها
 

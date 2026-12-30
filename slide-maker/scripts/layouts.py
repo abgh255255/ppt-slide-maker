@@ -864,3 +864,9 @@ LAYOUTS = {
     "team": lay_team,
     "closing": lay_closing,
 }
+
+# Research-backed pattern layouts live in their own module to keep this file
+# readable; they register into the same registry.
+from patterns import PATTERN_LAYOUTS  # noqa: E402
+
+LAYOUTS.update(PATTERN_LAYOUTS)

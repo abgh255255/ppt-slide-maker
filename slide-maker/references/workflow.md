@@ -58,6 +58,18 @@ Assets: <user images, logo, brand colours, fonts supplied?>
 | Many numbers or criteria per row | `table` | ≤ 5 cols × ≤ 7 rows; `highlight_row` |
 | Founders / speakers / team | `team` | 3-4 people; photos if supplied |
 | Thank you, contacts, next step | `closing` | 2-3 contact pills |
+| Customer quote / testimonial / leader spotlight | `quote` | portrait card + quote + attribution; `source` for date/context |
+| Many mixed highlights at a glance | `bento` | 4-8 tiles, first tile 2×2 hero; one value per tile |
+| Priorities on two axes (impact vs effort, risk vs return) | `matrix` | 4 quadrants in reading order or numeric `x`/`y` chips; optional `insight` |
+| Conversion or drop-off stages | `funnel` | 3-5 stages, values, auto conversion chips; optional `insight` |
+| Hierarchy, layers, capability stack | `pyramid` | 3-6 layers apex → base; optional description column or `insight` |
+| Delivery plan with dates, progress and milestones | `roadmap` | `periods`, tasks with `start`/`end`/`progress`/`milestone`; optional `today` |
+| Bridge from one total to another (revenue, budget) | `waterfall` | total + delta bars, ending total; negative values supported |
+| Repeating four-step loop / operating rhythm | `cycle` | `center{value,label}` + 4 cards; other counts → grid |
+| Photo/evidence mosaic or event recap | `gallery` | 1-8 tiles with captions/tags; use same visual family |
+| Old → new transformation with proof | `beforeafter` | two panels + verdict line |
+| Dashboard of 2-8 metrics with trends and goals | `kpi` | deltas, sparklines, progress bars; 4 tiles full row |
+| Decision ask / next steps with owners and dates | `cta` | action cards + `action{label,note}` |
 
 If the source is a long document, cut it to one idea per slide and put the detail into
 `notes` (speaker notes) instead of on the slide. Keep the author's numbers exactly.
@@ -77,9 +89,11 @@ push content down — shorten it.
 |---|---|
 | cover / section / closing | theme art (no spec needed) — or a user photo/logo |
 | agenda | theme art card, or `no_image` for 5-6 items |
-| split | the user's image; else a photo if the topic is concrete; else art |
+| split, quote | the user's image (portrait for `quote`); else a photo if concrete; else art |
+| gallery, beforeafter | the user's photos/art; if none, generated art with different seeds/styles per tile |
+| bento | icons/values by default; optionally 1-2 photo tiles |
 | team | user photos per person; otherwise initials (default) |
-| everything else | icons only |
+| everything else (incl. kpi, matrix, funnel, pyramid, roadmap, waterfall, cycle, cta) | icons only |
 
 Add a photo query only when you can describe a concrete scene in 2-4 English words
 ("modern office finance", "solar farm sunset", "pottery workshop hands"). Abstract
@@ -114,8 +128,12 @@ How to present the gate:
 ## 3. Author `deck.json`
 
 Start from the closest example and adapt: `examples/strategy-fa/deck.json` (Persian
-business report, 16 slides, uses all 15 layouts),
-`examples/pitch-en/deck.json` (English investor pitch, 14 slides, violet-future).
+business report, 16 slides, uses the 15 core layouts),
+`examples/pitch-en/deck.json` (English investor pitch, 14 slides, violet-future),
+`examples/patterns-fa/deck.json` and `examples/patterns-en/deck.json` (16 slides each,
+RTL Persian and LTR English; cover + all 12 pattern layouts + 3 chart stories with
+highlight, callout, stacked and scatter charts). Browse
+`references/slide-patterns.md` when the idea is not an obvious fit for a core layout.
 
 Order of writing: meta + brand → slides one by one top to bottom, each with `layout`,
 `section` (on the first slide of a part, or per slide), `eyebrow`, `title`, content,
@@ -173,8 +191,10 @@ QA order that catches most issues fast:
 3. `inspect_summary.txt`: `morph slides = N-1`, `animated slides = N`, slide 1 Fade.
 4. `contact_sheet.png`: scan for overlap, overflow, empty space, rhythm (variety of
    layouts), consistent chrome, plain-looking slides.
-5. Full-size PNGs for dense slides: table, compare, chart, cards, timeline, team, plus
-   cover and closing. Check each against `qa-checklist.md`.
+5. Full-size PNGs for dense slides: table, compare, chart, cards, timeline, team,
+   matrix, roadmap, waterfall, kpi, funnel, cycle, plus cover and closing. In RTL
+   decks inspect the mirrored axes/bars/cards explicitly (see the RTL section of
+   `qa-checklist.md`). Check each against `qa-checklist.md`.
 6. Fix and re-render. Two or three passes is normal. Keep the fixes minimal: usually
    shortening copy in the spec, occasionally a layout code fix (widths, spacing, RTL
    order) that benefits all future decks.
@@ -247,3 +267,16 @@ python scripts/render_qa.py examples/strategy-fa/out/strategy-fa.pptx --dpi 110 
 `examples/pitch-en/deck.json` — «Ledgerly — AI reconciliation», 14 slides, en/ltr,
 `violet-future`: cover, agenda, cards, stats, steps, chart (doughnut + insight), chart
 (line), split, compare, timeline, table, statement, team, closing.
+
+`examples/patterns-fa/deck.json` — «الگوهای مدرن اسلاید — نمایش فارسی», 16 slides,
+fa/rtl, `violet-future`: cover, quote, bento, matrix, funnel, pyramid, roadmap,
+waterfall, cycle, gallery, beforeafter, kpi, cta, chart (column + highlight_point +
+callout), chart (stacked_column), chart (scatter). `examples/patterns-en/deck.json`
+mirrors it in English/LTR with `saffron-teal`, so the same layout code is exercised in
+both directions. Build and QA them like any other deck:
+
+```bash
+python scripts/build_deck.py examples/patterns-fa/deck.json -o out/patterns-fa.pptx --validate
+python scripts/validate_pptx.py out/patterns-fa.pptx --strict
+python scripts/render_qa.py out/patterns-fa.pptx --dpi 110 --cols 4 --thumb-width 560
+```

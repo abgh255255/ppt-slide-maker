@@ -12,7 +12,9 @@ Not a template dump: every slide is real PowerPoint objects (text boxes, shapes,
 
 - **Content → slides.** The agent analyses the material, plans a story spine, picks a layout for each idea and writes a compact JSON spec; the builder renders it.
 - **Three style directions first.** Unless a style is already fixed, it shows the user's own title in three different themes side by side and builds only after the user picks.
-- **15 layouts** — cover, agenda, section, statement, cards, features, steps, timeline, stats, split, compare, chart, table, team, closing.
+- **27 layouts** — the 15 core layouts (cover, agenda, section, statement, cards, features, steps, timeline, stats, split, compare, chart, table, team, closing) plus 12 researched pattern layouts: `quote`, `bento`, `matrix`, `funnel`, `pyramid`, `roadmap` (Gantt), `waterfall` (bridge chart from shapes), `cycle`, `gallery` (mosaic), `beforeafter`, `kpi` (delta chip + sparkline + goal bar) and `cta` (next steps + action bar).
+- **100-pattern research catalog.** [`slide-maker/references/slide-patterns.md`](slide-maker/references/slide-patterns.md) documents 100 modern slide models across 10 categories — composition, text placement, elements, sources and the exact slide-maker layout/feature that implements each one.
+- **Chart upgrades.** Native `stacked_column`, `stacked_bar`, `stacked100_column`, `stacked100_bar` and `scatter` charts; `highlight_point` / `highlight_series` mute everything except the hero data; native custom `callout` labels; `gridlines`, axis bounds, value-axis toggle, legend position and label typography controls. `kpi` tiles use editable freeform sparklines.
 - **8 themes** with full colour tokens, light and dark; one-word re-theming.
 - **Motion built in.** Staggered entrance animations per layout; slide 1 fades, every following slide arrives with a **Morph** transition that glides a persistent logo mark and grows a progress bar.
 - **Visuals per slide.** The user's own images, CC-licensed photos (Unsplash / Openverse / Wikimedia), deterministic procedural artwork (6 styles including Persian *girih* geometry), and 156 Lucide icons.
@@ -29,9 +31,9 @@ ppt-slide-maker/
 ├── slide-maker/              # the skill — copy this folder into your agent's skills directory
 │   ├── SKILL.md              # trigger description + agent workflow
 │   ├── scripts/              # builder, layouts, motion, visuals, QA, style proposals
-│   ├── references/           # spec schema, design system, motion, visuals, Persian/RTL, workflow, QA checklist
+│   ├── references/           # spec schema, design system, 100-pattern catalog, motion, visuals, Persian/RTL, workflow, QA checklist
 │   ├── assets/               # themes.json, Vazirmatn + Poppins fonts (OFL), 156 Lucide icons (ISC)
-│   ├── examples/             # deck specs: strategy-fa (16 slides), pitch-en (14 slides), proposals brief
+│   ├── examples/             # deck specs: strategy-fa (16), pitch-en (14), patterns-fa/en (16 each), proposals brief
 │   └── evals/                # evaluation scenarios and expectations
 ├── demos/                    # built demo decks (.pptx)
 ├── docs/                     # preview images used in the READMEs
@@ -46,13 +48,19 @@ ppt-slide-maker/
 |---|---|---|---|---|---|
 | Digital transformation roadmap (آرمان‌گستر) | Persian, RTL | 16 — uses all 15 layouts | `saffron-teal` | 15 Morph, 16 animated | [`demos/strategy-fa.pptx`](demos/strategy-fa.pptx) |
 | Ledgerly — AI reconciliation (seed pitch) | English, LTR | 14 | `violet-future` | 13 Morph, 14 animated | [`demos/pitch-en.pptx`](demos/pitch-en.pptx) |
+| Modern slide patterns (الگوهای مدرن اسلاید) | Persian, RTL | 16 — all 12 pattern layouts + 3 chart stories | `violet-future` | 15 Morph, 16 animated | [`demos/patterns-fa.pptx`](demos/patterns-fa.pptx) |
+| Modern slide patterns | English, LTR | 16 — all 12 pattern layouts + 3 chart stories | `saffron-teal` | 15 Morph, 16 animated | [`demos/patterns-en.pptx`](demos/patterns-en.pptx) |
 | Style proposals — 3 cover directions | Persian | 3 covers | 3 themes | Fade only | [`demos/style-proposals.pptx`](demos/style-proposals.pptx) |
 
-Spec sources: [`slide-maker/examples/strategy-fa/deck.json`](slide-maker/examples/strategy-fa/deck.json) and [`slide-maker/examples/pitch-en/deck.json`](slide-maker/examples/pitch-en/deck.json). Both decks were rendered in desktop PowerPoint and reviewed slide by slide.
+Spec sources: [`slide-maker/examples/strategy-fa/deck.json`](slide-maker/examples/strategy-fa/deck.json), [`slide-maker/examples/pitch-en/deck.json`](slide-maker/examples/pitch-en/deck.json), [`slide-maker/examples/patterns-fa/deck.json`](slide-maker/examples/patterns-fa/deck.json) and [`slide-maker/examples/patterns-en/deck.json`](slide-maker/examples/patterns-en/deck.json). All four decks were rendered in desktop PowerPoint and reviewed slide by slide; the pattern demos pass `validate_pptx.py --strict` with 0 errors and 0 warnings.
 
 | English pitch deck | Style proposals |
 |---|---|
 | ![English pitch deck preview](docs/preview-pitch-en.jpg) | ![Style proposals sheet](docs/preview-styles.jpg) |
+
+| Pattern pack — Persian, RTL | Pattern pack — English, LTR |
+|---|---|
+| ![Persian pattern pack preview](docs/preview-patterns-fa.jpg) | ![English pattern pack preview](docs/preview-patterns-en.jpg) |
 
 ## Requirements
 
@@ -96,6 +104,10 @@ python scripts/propose_styles.py --brief examples/proposals/brief.json --out-dir
 
 # 2. build the chosen deck (static checks run right after the build)
 python scripts/build_deck.py examples/strategy-fa/deck.json -o out/strategy-fa.pptx --theme saffron-teal --validate
+
+# 2b. optional: tour the 12 pattern layouts + new chart options in both directions
+python scripts/build_deck.py examples/patterns-en/deck.json -o out/patterns-en.pptx --validate
+python scripts/build_deck.py examples/patterns-fa/deck.json -o out/patterns-fa.pptx --validate
 
 # 3. render with real PowerPoint, inspect and get a contact sheet
 python scripts/render_qa.py out/strategy-fa.pptx --dpi 110 --cols 4 --thumb-width 560
@@ -159,6 +171,26 @@ The full instructions an agent follows are in [`slide-maker/SKILL.md`](slide-mak
 | `table` | structured figures | `columns[]`, `rows[][]`, `col_widths[]`, `highlight_row`, `note` |
 | `team` | 3–4 people | `items[{name, role, note, photo}]` |
 | `closing` | thank you / next step (dark hero) | `eyebrow`, `title`, `subtitle`, `contacts[{icon, value}]` |
+
+### Pattern layouts (12 additions)
+
+| Layout | Use for | Key fields |
+|---|---|---|
+| `quote` | customer quote / testimonial / leader spotlight | `quote`, `name`, `role`, `source`, portrait `image`/`art` |
+| `bento` | 4–8 mixed highlights in a tile grid | `items[{icon, tag, value, unit, title, text, highlight, image, cols, rows}]` |
+| `matrix` | 2×2 prioritisation with axes + takeaway | `x_axis`, `y_axis`, `items[{tag, title, text, highlight, x, y}]`, `insight` |
+| `funnel` | conversion stages with conversion rates | `items[{label, value, unit, highlight}]`, `insight` |
+| `pyramid` | hierarchy / capability stack, 3–6 layers | `items[{label, value, text, num}]`, `insight` |
+| `roadmap` | Gantt plan with progress, milestones, today line | `periods[]`, `today`, `items[{label, owner, start, end, progress, milestone}]` |
+| `waterfall` | bridge from one total to another (shapes) | `items[{label, value, total, label_value}]`, `y_min`, `y_max` |
+| `cycle` | 4-step loop around a centre stat | `center`, `items[{icon, title, text, highlight}]` |
+| `gallery` | 1–8 photo/art mosaic with captions | `items[{title, caption, tag, image or art, seed, alt}]` |
+| `beforeafter` | image-led old → new transformation | `before`, `after`, `verdict` |
+| `kpi` | dashboard tiles: delta, sparkline, goal bar | `items[{label, value, unit, delta, delta_dir, sparkline, progress, note, icon}]` |
+| `cta` | next steps with owners/dates + action bar | `items[{title, text, owner, due, icon}]`, `action{label, note}` |
+
+All 12 are content-style layouts with RTL/LTR mirroring, theme tokens, alt-text support,
+grouped staggered animations and Morph-friendly chrome. Field tables: [`slide-maker/references/spec-schema.md`](slide-maker/references/spec-schema.md); composition notes: [`slide-maker/references/design-system.md`](slide-maker/references/design-system.md); research provenance: [`slide-maker/references/slide-patterns.md`](slide-maker/references/slide-patterns.md).
 
 Every slide also accepts `section`, `notes`, `eyebrow`, `lede`, `image` / `art` / `seed`, `theme` (per-slide override), `morph_ms`, `motion`, `morph`. Full field list: [`slide-maker/references/spec-schema.md`](slide-maker/references/spec-schema.md).
 
@@ -232,15 +264,16 @@ Copy rules and details: [`slide-maker/references/persian-rtl.md`](slide-maker/re
 - **Morph support:** PowerPoint 2019/365 (and newer). Older versions play the embedded Fade fallback; Google Slides/Keynote may drop Morph.
 - **Fonts are installed locally, not embedded** in the `.pptx`. On another machine install Vazirmatn/Poppins or expect reflow.
 - **Photo search is best-effort** and quota-limited (Openverse anonymous); procedural art is the always-available fallback.
-- **15 fixed layouts at 16:9.** Free-form canvas work, 4:3, or custom illustration is outside the builder — edit in PowerPoint afterwards.
-- **Copy budgets are real.** Cards and titles that need much more text should move to `split`, `table`, `statement` or `chart` bullets instead of shrinking type below the scale.
+- **27 fixed layouts at 16:9** (15 core + 12 pattern layouts). Free-form canvas work, 4:3, or custom illustration is outside the builder — edit in PowerPoint afterwards.
+- **Scatter charts have no data labels.** `chart.type: "scatter"` is native and editable with axis bounds and marker styling, but OOXML `scatterChart` has no plot-level `dLbls`, so points are unlabelled; use a side insight, axis labels, or the `matrix` layout for labelled quadrants.
+- **Copy budgets are real.** Cards and titles that need much more text should move to `split`, `table`, `statement`, `chart` bullets or `cta` cards instead of shrinking type below the scale.
 - **Template support is inheritance, not conversion.** `--base` keeps the template's master/layouts/theme parts and drops its slides; slide-maker's own theme tokens still colour text and shapes and the canvas is forced to 16:9.
 - **Static overflow checks are estimates** from bundled font metrics — a strong pre-screen, not a substitute for reading the real PowerPoint render.
 - **`edit_deck.py` edits text, notes, fill, position, alt text and slide order**; it does not create new charts/tables or restructure groups (use the spec + builder for that).
 
 ## Evals
 
-[`slide-maker/evals/evals.json`](slide-maker/evals/evals.json) contains five test scenarios with expectations: a Persian business request that must pass through the style gate, an English startup pitch where the agent chooses the theme itself, an academic report-to-talk conversion, a restyle/animation request, and an in-place edit of an existing deck (set title, hide, clone, alt text) without rebuilding.
+[`slide-maker/evals/evals.json`](slide-maker/evals/evals.json) contains six test scenarios with expectations: a Persian business request that must pass through the style gate, an English startup pitch where the agent chooses the theme itself, an academic report-to-talk conversion, a restyle/animation request, an in-place edit of an existing deck (set title, hide, clone, alt text) without rebuilding, and a Persian RTL strategy review that must use pattern layouts (roadmap, KPI, matrix, quote, CTA) and annotated charts from the 100-pattern catalog.
 
 ## Credits & licences
 

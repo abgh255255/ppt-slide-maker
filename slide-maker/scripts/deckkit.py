@@ -15,7 +15,7 @@ from typing import Any, Iterable, Mapping, Sequence
 from lxml import etree
 from PIL import Image, ImageFont
 from pptx import Presentation
-from pptx.chart.data import CategoryChartData
+from pptx.chart.data import CategoryChartData, XyChartData
 from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION, XL_LEGEND_POSITION
 from pptx.enum.shapes import MSO_SHAPE
@@ -97,6 +97,17 @@ def hx(color) -> str:
 
 def rgb(color) -> RGBColor:
     return RGBColor.from_string(hx(color))
+
+
+def blend_hex(a, b, t: float = 0.5) -> str:
+    """Mix two hex colours (``t`` = weight of ``b``) and return ``RRGGBB``."""
+    a, b = hx(a), hx(b)
+    t = max(0.0, min(1.0, float(t)))
+    out = []
+    for i in (0, 2, 4):
+        av, bv = int(a[i:i + 2], 16), int(b[i:i + 2], 16)
+        out.append(f"{int(round(av * (1 - t) + bv * t)):02X}")
+    return "".join(out)
 
 
 def has_fa(text: str) -> bool:
@@ -715,17 +726,42 @@ class Deck:
 
     # -------------------------------------------------------------- charts
     def add_chart(self, shapes, x: float, y: float, w: float, h: float, cspec: dict, name: str = "Chart"):
+        """Add a native, editable chart.
+
+        Supported ``type`` values: column, bar, line, area, pie, doughnut,
+        stacked_column, stacked_bar, stacked100_column, stacked100_bar, scatter.
+        Optional styling: highlight_point / highlight_series / highlight_color,
+        callout(s), gridlines, y_min/y_max, x_min/x_max, legend_position.
+        """
         c = self.c
         ctype = str(cspec.get("type", "column")).lower()
+        is_scatter = ctype == "scatter"
+        is_pie = ctype in ("pie", "doughnut")
+        stacked = ctype in ("stacked_column", "stacked_bar", "stacked100_column", "stacked100_bar")
+        reversed_cats = self.rtl and not is_scatter and ctype in (
+            "column", "bar", "line", "area", "stacked_column", "stacked_bar",
+            "stacked100_column", "stacked100_bar")
         cats = [str(v) for v in cspec.get("categories", [])]
-        series = cspec.get("series", [])
-        if self.rtl and ctype in ("column", "bar", "line", "area"):
+        series = [dict(s) for s in cspec.get("series", [])]
+        if reversed_cats:
             cats = list(reversed(cats))
             series = [{**s, "values": list(reversed(s.get("values", [])))} for s in series]
-        data = CategoryChartData()
-        data.categories = cats
-        for s in series:
-            data.add_series(str(s.get("name", "")), [float(v) for v in s.get("values", [])])
+
+        if is_scatter:
+            data = XyChartData()
+            for s in series:
+                se = data.add_series(str(s.get("name", "")))
+                pts = s.get("points")
+                if pts is None:
+                    pts = list(zip(s.get("x", []), s.get("y", [])))
+                for pt in pts:
+                    se.add_data_point(float(pt[0]), float(pt[1]))
+        else:
+            data = CategoryChartData()
+            data.categories = cats
+            for s in series:
+                data.add_series(str(s.get("name", "")), [float(v) for v in s.get("values", [])])
+
         chart_type = {
             "column": XL_CHART_TYPE.COLUMN_CLUSTERED,
             "bar": XL_CHART_TYPE.BAR_CLUSTERED,
@@ -733,17 +769,48 @@ class Deck:
             "pie": XL_CHART_TYPE.PIE,
             "doughnut": XL_CHART_TYPE.DOUGHNUT,
             "area": XL_CHART_TYPE.AREA,
+            "stacked_column": XL_CHART_TYPE.COLUMN_STACKED,
+            "stacked_bar": XL_CHART_TYPE.BAR_STACKED,
+            "stacked100_column": XL_CHART_TYPE.COLUMN_STACKED_100,
+            "stacked100_bar": XL_CHART_TYPE.BAR_STACKED_100,
+            "scatter": XL_CHART_TYPE.XY_SCATTER,
         }.get(ctype, XL_CHART_TYPE.COLUMN_CLUSTERED)
         gf = shapes.add_chart(chart_type, Inches(x), Inches(y), Inches(w), Inches(h), data)
         gf.name = name
         chart = gf.chart
-        palette = [hx(v) for v in (cspec.get("colors") or [c["primary"], c["secondary"], c["accent"], "#8A94A6", c["primary_tint"]])]
+        palette = [hx(v) for v in (cspec.get("colors") or [
+            c["primary"], c["secondary"], c["accent"], c["muted"], c["primary_tint"]])]
+        mute = blend_hex(c["muted"], c["surface"], 0.55)
         chart.font.size = Pt(11)
         chart.font.name = "Poppins"
         chart.font.color.rgb = rgb(c["muted"])
         chart.has_title = False
         plot = chart.plots[0]
-        if ctype in ("pie", "doughnut"):
+
+        def _idx_set(raw):
+            if raw is None:
+                return None
+            vals = raw if isinstance(raw, (list, tuple, set)) else [raw]
+            out = set()
+            for v in vals:
+                try:
+                    out.add(int(v))
+                except Exception:
+                    pass
+            return out
+
+        hl_series = _idx_set(cspec.get("highlight_series"))
+        hl_points = _idx_set(cspec.get("highlight_point", cspec.get("highlight_points")))
+        hl_color = hx(cspec.get("highlight_color") or c["secondary"])
+        n_cats = len(cats)
+
+        def phys_point(p) -> int:
+            p = int(p)
+            if reversed_cats and n_cats:
+                p = n_cats - 1 - p
+            return max(0, min(max(0, n_cats - 1), p))
+
+        if is_pie:
             plot.has_data_labels = True
             dl = plot.data_labels
             dl.show_percentage = True
@@ -753,7 +820,7 @@ class Deck:
             dl.number_format_is_linked = False
             dl.font.size = Pt(11)
             dl.font.bold = True
-            dl.font.color.rgb = rgb(c["ink"])
+            dl.font.color.rgb = rgb(cspec.get("label_color") or c["ink"])
             if ctype == "pie":
                 dl.position = XL_LABEL_POSITION.BEST_FIT
             else:
@@ -771,59 +838,170 @@ class Deck:
                 point.format.fill.fore_color.rgb = rgb(palette[i % len(palette)])
                 point.format.line.color.rgb = rgb(c["surface"])
                 point.format.line.width = Pt(1.5)
-        else:
+        elif is_scatter:
             for si, ser in enumerate(plot.series):
+                color = palette[si % len(palette)]
+                if hl_series is not None and si not in hl_series:
+                    color = mute
+                try:
+                    if cspec.get("line"):
+                        ser.format.line.color.rgb = rgb(color)
+                        ser.format.line.width = Pt(cspec.get("line_width", 1.75))
+                    else:
+                        ser.format.line.fill.background()
+                    ser.smooth = False
+                    ser.marker.style = 8  # circle
+                    ser.marker.size = int(cspec.get("marker_size", 8))
+                    ser.marker.format.fill.solid()
+                    ser.marker.format.fill.fore_color.rgb = rgb(color)
+                    ser.marker.format.line.color.rgb = rgb(c["surface"])
+                    ser.marker.format.line.width = Pt(1.25)
+                except Exception:
+                    pass
+            # NOTE: scatterChart in OOXML has no plot-level <c:dLbls>; python-pptx
+            # raises on ``plot.has_data_labels`` for XY scatter, so scatter points
+            # are intentionally left unlabelled (use axis formatting + callouts in
+            # surrounding text instead).
+            for ax, min_k, max_k, grid in (
+                    (chart.value_axis, "y_min", "y_max", True),
+                    (chart.category_axis, "x_min", "x_max", False)):
+                try:
+                    ax.has_major_gridlines = grid
+                    if grid:
+                        gl = ax.major_gridlines.format.line
+                        gl.color.rgb = rgb(c["line"])
+                        gl.width = Pt(0.75)
+                    ax.format.line.color.rgb = rgb(c["line"])
+                    ax.tick_labels.font.size = Pt(10)
+                    ax.tick_labels.font.color.rgb = rgb(c["muted"])
+                    ax.has_minor_gridlines = False
+                    ax.tick_labels.number_format = cspec.get("number_format", "#,##0")
+                    ax.tick_labels.number_format_is_linked = False
+                    if min_k in cspec:
+                        ax.minimum_scale = float(cspec[min_k])
+                    if max_k in cspec:
+                        ax.maximum_scale = float(cspec[max_k])
+                except Exception:
+                    pass
+        else:
+            single_series = len(series) == 1
+            for si, ser in enumerate(plot.series):
+                base_color = palette[si % len(palette)]
+                if hl_series is not None and si not in hl_series:
+                    base_color = mute
                 if ctype in ("column", "bar"):
-                    if len(series) == 1 and cspec.get("vary_colors", True):
-                        for i, point in enumerate(ser.points):
+                    if single_series and hl_points is not None:
+                        phys_hl = {phys_point(p) for p in hl_points}
+                        for pi, point in enumerate(ser.points):
                             point.format.fill.solid()
-                            point.format.fill.fore_color.rgb = rgb(palette[i % len(palette)])
+                            point.format.fill.fore_color.rgb = rgb(hl_color if pi in phys_hl else mute)
+                    elif single_series and cspec.get("vary_colors", True):
+                        for pi, point in enumerate(ser.points):
+                            point.format.fill.solid()
+                            point.format.fill.fore_color.rgb = rgb(palette[pi % len(palette)])
                     else:
                         ser.format.fill.solid()
-                        ser.format.fill.fore_color.rgb = rgb(palette[si % len(palette)])
+                        ser.format.fill.fore_color.rgb = rgb(base_color)
                 elif ctype == "line":
-                    ser.format.line.color.rgb = rgb(palette[si % len(palette)])
+                    ser.format.line.color.rgb = rgb(base_color)
                     ser.format.line.width = Pt(cspec.get("line_width", 2.75))
                     ser.smooth = False
                     try:
                         ser.marker.style = 8  # circle
                         ser.marker.size = 7
                         ser.marker.format.fill.solid()
-                        ser.marker.format.fill.fore_color.rgb = rgb(palette[si % len(palette)])
+                        ser.marker.format.fill.fore_color.rgb = rgb(base_color)
                         ser.marker.format.line.color.rgb = rgb(c["surface"])
                     except Exception:
                         pass
                 elif ctype == "area":
                     ser.format.fill.solid()
-                    ser.format.fill.fore_color.rgb = rgb(palette[si % len(palette)])
-                    ser.format.fill.transparency = 0.45
-            show_labels = bool(cspec.get("show_labels", len(cats) <= 8))
+                    ser.format.fill.fore_color.rgb = rgb(base_color)
+                    try:
+                        ser.format.fill.transparency = float(cspec.get("area_transparency", 0.45))
+                    except Exception:
+                        pass
+            if stacked:
+                try:
+                    plot.overlap = 100
+                except Exception:
+                    pass
+            show_labels = bool(cspec.get("show_labels", len(cats) <= 8 and not stacked))
             plot.has_data_labels = show_labels
             if show_labels:
                 dl = plot.data_labels
-                dl.font.size = Pt(10.5)
+                dl.font.size = Pt(float(cspec.get("label_size", 9.5 if stacked else 10.5)))
                 dl.font.bold = True
-                dl.font.color.rgb = rgb(c["ink"])
+                dl.font.color.rgb = rgb(cspec.get("label_color") or c["ink"])
                 dl.number_format = cspec.get("number_format", "#,##0")
                 dl.number_format_is_linked = False
-                if ctype in ("column", "bar"):
-                    dl.position = XL_LABEL_POSITION.OUTSIDE_END
+                try:
+                    if ctype in ("column", "bar"):
+                        dl.position = XL_LABEL_POSITION.CENTER if stacked else XL_LABEL_POSITION.OUTSIDE_END
+                    elif ctype == "line":
+                        dl.position = XL_LABEL_POSITION.ABOVE
+                except Exception:
+                    pass
+            # direct data-point annotation: chart.callout = {point, text, series?, size?, color?}
+            callouts = cspec.get("callout") or cspec.get("callouts") or []
+            if isinstance(callouts, dict):
+                callouts = [callouts]
+            for co in callouts:
+                if not isinstance(co, dict):
+                    continue
+                try:
+                    p_phys = phys_point(co.get("point", co.get("at", 0)))
+                    pt = plot.series[int(co.get("series", 0))].points[p_phys]
+                    txt = str(co.get("text", ""))
+                    pt.data_label.has_text_frame = True
+                    pt.data_label.text_frame.text = txt
+                    for para in pt.data_label.text_frame.paragraphs:
+                        if has_fa(para.text):
+                            para._p.get_or_add_pPr().set("rtl", "1")
+                    try:
+                        if ctype in ("column", "bar"):
+                            pt.data_label.position = XL_LABEL_POSITION.CENTER if stacked else XL_LABEL_POSITION.OUTSIDE_END
+                        elif ctype == "line":
+                            pt.data_label.position = XL_LABEL_POSITION.ABOVE
+                    except Exception:
+                        pass
+                    pt.data_label.font.size = Pt(float(co.get("size", 10.5)))
+                    pt.data_label.font.bold = True
+                    pt.data_label.font.color.rgb = rgb(hx(co.get("color") or c["ink"]))
+                except Exception:
+                    pass
             va = chart.value_axis
-            va.has_major_gridlines = True
-            try:
-                gl = va.major_gridlines.format.line
-                gl.color.rgb = rgb(c["line"])
-                gl.width = Pt(0.75)
-            except Exception:
-                pass
+            gridlines = bool(cspec.get("gridlines", True))
+            va.has_major_gridlines = gridlines
+            if gridlines:
+                try:
+                    gl = va.major_gridlines.format.line
+                    gl.color.rgb = rgb(c["line"])
+                    gl.width = Pt(0.75)
+                except Exception:
+                    pass
             va.format.line.fill.background()
             va.tick_labels.font.size = Pt(10)
             va.tick_labels.font.color.rgb = rgb(c["muted"])
             va.has_minor_gridlines = False
-            if show_labels:
+            if "y_min" in cspec:
+                try:
+                    va.minimum_scale = float(cspec["y_min"])
+                except Exception:
+                    pass
+            if "y_max" in cspec:
+                try:
+                    va.maximum_scale = float(cspec["y_max"])
+                except Exception:
+                    pass
+            if cspec.get("show_value_axis") is not None:
+                va.visible = bool(cspec["show_value_axis"])
+            elif show_labels:
                 va.visible = False
             else:
-                va.tick_labels.number_format = "#,##0"
+                va.visible = True
+            if va.visible:
+                va.tick_labels.number_format = cspec.get("axis_number_format", "0%" if "100" in ctype else "0")
                 va.tick_labels.number_format_is_linked = False
             ca = chart.category_axis
             ca.format.line.color.rgb = rgb(c["line"])
@@ -839,15 +1017,84 @@ class Deck:
                     plot.gap_width = int(cspec["gap_width"])
                 except Exception:
                     pass
-        show_legend = cspec.get("show_legend", len(series) > 1 or ctype in ("pie", "doughnut"))
+            if stacked and cspec.get("gap_width") is None:
+                try:
+                    plot.gap_width = 55
+                except Exception:
+                    pass
+        show_legend = cspec.get("show_legend", len(series) > 1 or is_pie)
         chart.has_legend = bool(show_legend)
         if show_legend:
-            chart.legend.position = XL_LEGEND_POSITION.BOTTOM
+            lp = str(cspec.get("legend_position", "bottom")).lower()
+            chart.legend.position = {
+                "bottom": XL_LEGEND_POSITION.BOTTOM,
+                "top": XL_LEGEND_POSITION.TOP,
+                "right": XL_LEGEND_POSITION.RIGHT,
+                "left": XL_LEGEND_POSITION.LEFT,
+                "corner": XL_LEGEND_POSITION.CORNER,
+            }.get(lp, XL_LEGEND_POSITION.BOTTOM)
             chart.legend.include_in_layout = False
             chart.legend.font.size = Pt(10.5)
             chart.legend.font.color.rgb = rgb(c["muted"])
         self._patch_chart_fonts(chart, cspec)
         return gf
+
+    def add_sparkline(self, shapes, x: float, y: float, w: float, h: float, values, color,
+                      *, line_w: float = 2.4, end_dot: bool = True, name: str = "Sparkline"):
+        """Draw a tiny editable sparkline (open freeform polyline + end dot).
+
+        Returns the created shapes (for callers that want to animate them).  In RTL
+        decks values are laid out from reading-start to reading-end like charts.
+        """
+        vals = []
+        for v in values or []:
+            try:
+                vals.append(float(v))
+            except Exception:
+                pass
+        if len(vals) < 2:
+            return []
+        if self.rtl:
+            vals = list(reversed(vals))
+        mn, mx = min(vals), max(vals)
+        span = (mx - mn) or 1.0
+        pad_x, pad_y = 0.04, 0.08
+        pts = []
+        for i, v in enumerate(vals):
+            px = x + pad_x + (w - 2 * pad_x) * i / (len(vals) - 1)
+            py = y + h - pad_y - ((v - mn) / span) * max(0.05, h - 2 * pad_y)
+            pts.append((px, py))
+        out = []
+        try:
+            fb = shapes.build_freeform(Inches(pts[0][0]), Inches(pts[0][1]), scale=1.0)
+            fb.add_line_segments([(Inches(px), Inches(py)) for px, py in pts[1:]], close=False)
+            shp = fb.convert_to_shape()
+            shp.name = name
+            shp.fill.background()
+            shp.line.color.rgb = rgb(color)
+            shp.line.width = Pt(line_w)
+            try:
+                ln = shp._element.spPr.find(qn("a:ln"))
+                if ln is not None:
+                    ln.set("cap", "rnd")
+                    if ln.find(qn("a:round")) is None:
+                        ln.append(etree.fromstring('<a:round xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/>'))
+            except Exception:
+                pass
+            out.append(shp)
+        except Exception:
+            # fallback: simple straight segments as thin rotated-free rectangles
+            for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+                shp = self.add_shape(shapes, "rect", min(x1, x2), min(y1, y2),
+                                     max(0.02, abs(x2 - x1)), max(0.02, abs(y2 - y1)),
+                                     fill=color, alpha=35, name=name)
+                out.append(shp)
+        if end_dot:
+            ex, ey = pts[-1]
+            dot = self.add_shape(shapes, "circle", ex - 0.055, ey - 0.055, 0.11, 0.11,
+                                 fill=color, line=self.c["surface"], line_w=1.25, name=name + "Dot")
+            out.append(dot)
+        return out
 
     def _patch_chart_fonts(self, chart, cspec: dict):
         fa = FA_FONTS["regular"][0]

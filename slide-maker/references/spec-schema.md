@@ -207,22 +207,40 @@ Native editable chart in a rounded panel, plus an optional dark insight column.
 
 | Field | Notes |
 |---|---|
-| `chart.type` | `column` (default), `bar`, `line`, `pie`, `doughnut`, `area`. |
-| `chart.categories` | Strings; keep ≤ 7. In RTL decks category charts are reversed so the first item reads from the right. |
-| `chart.series` | `[{"name": "…", "values": [12, 18, …]}]` — Latin numbers; one series for column/pie/doughnut, up to 2-3 for line/bar. |
-| `chart.colors` | Optional hex list; defaults to theme primary/secondary/accent. With one column series and `vary_colors` (default `true`) each column takes the next colour (use it to highlight the last column). |
-| `chart.show_labels` | Data labels (default on when ≤ 8 categories). |
-| `chart.show_legend` | Legend at the bottom (default on for multi-series, pie, doughnut). |
+| `chart.type` | `column` (default), `bar`, `line`, `pie`, `doughnut`, `area`, `stacked_column`, `stacked_bar`, `stacked100_column`, `stacked100_bar`, `scatter`. |
+| `chart.categories` | Strings; keep ? 7. In RTL decks category charts are reversed so the first item reads from the right. Not used by `scatter`. |
+| `chart.series` | `[{"name": "?", "values": [12, 18, ?]}]` ? Latin numbers; one series for column/pie/doughnut, up to 2?3 for line/bar/stacked. For `scatter` use `points: [[x, y], ?]` or `x: [...]` + `y: [...]`. |
+| `chart.colors` | Optional hex list; defaults to theme primary/secondary/accent. With one column series and `vary_colors` (default `true`) each column takes the next colour. |
+| `chart.highlight_point` | Zero-based **logical** category index (or list of indices) for `column`/`bar`: chosen bar(s) take `highlight_color` (default `secondary`), the rest are muted. Logical indices follow JSON order even when RTL reverses the chart. |
+| `chart.highlight_series` | Zero-based series index (or list) to keep in full colour; all other series are muted. Works for column/bar/line/area/scatter and stacked charts. |
+| `chart.callout` / `chart.callouts` | Native custom data label: `{"point": 3, "text": "+33%", "series": 0, "size": 10.5, "color": "#132029"}` (list allowed). `point` is the logical category index. Works for column/bar/line; not for scatter (OOXML `scatterChart` has no plot-level data labels). |
+| `chart.show_labels` | Data labels (default on when ? 8 categories and not stacked; default off for scatter). |
+| `chart.label_size`, `chart.label_color` | Data-label typography overrides. |
+| `chart.gridlines` | `false` hides value-axis gridlines (default `true`). |
+| `chart.y_min`, `chart.y_max`, `chart.x_min`, `chart.x_max` | Optional axis bounds (scatter uses both axes). |
+| `chart.show_value_axis` | Force value axis on/off; by default it hides when data labels are on. |
+| `chart.axis_number_format` | Number format for the value axis. |
+| `chart.legend_position` | `bottom` (default), `top`, `right`, `left`, `corner`. |
+| `chart.show_legend` | Legend visibility (default on for multi-series, pie, doughnut). |
 | `chart.show_categories` | Pie/doughnut: also print category names on labels. |
-| `chart.number_format` | e.g. `"#,##0"`, `"0.0"`, `"€#,##0K"`. |
+| `chart.number_format` | e.g. `"#,##0"`, `"0.0"`, `"?#,##0K"` (data labels and scatter tick labels). |
 | `chart.hole` | Doughnut hole size 10-90 (default 62). |
-| `chart.line_width`, `chart.gap_width` | Optional tuning. |
+| `chart.line_width`, `chart.gap_width`, `chart.area_transparency`, `chart.marker_size` | Optional tuning. |
+| `chart.line` | Scatter only: connect points with a line (default markers only). |
 | `insight` | Bold sentence in the side column (≤ 120 chars). |
 | `bullets` | ≤ 4 short bullets under the insight (≤ 50 chars each). |
 | `side_width` | Default `3.85` in; the insight column is omitted if both `insight` and `bullets` are empty (chart takes full width). |
 
 Avoid `dLblPos`-style tricks: the builder deliberately omits label positions for
-doughnut charts because PowerPoint rejects files that contain them.
+doughnut charts because PowerPoint rejects files that contain them. Stacked charts use
+100% overlap and center labels; scatter charts are natively supported for
+`x_min`/`x_max`/`y_min`/`y_max` and marker styling but intentionally carry no data labels
+because OOXML's `scatterChart` has no plot-level `dLbls`.
+
+Charts remain native, editable PowerPoint chart objects. Shape-drawn charts are used
+only where PowerPoint has no native equivalent (`waterfall` is built from editable
+rounded rectangles + connectors; `kpi` sparklines are open freeform polylines; the
+`roadmap` bars are editable shapes).
 
 ### `table`
 
@@ -256,6 +274,193 @@ Centred closing slide on the hero palette.
 | `eyebrow`, `title` (default «متشکریم» / "Thank you"), `subtitle` | Title 62 pt default, override `title_size`. |
 | `contacts` | Up to 3-4 pills: `[{"icon": "mail", "value": "…"}, {"icon": "phone", "value": "…"}]`. Alias `meta`; plain strings allowed. |
 | `image`/`art`/`seed`/`flip` | Background visual with scrims. |
+
+---
+
+## Pattern layouts (2026 additions)
+
+These 12 layouts are registered alongside the original 15 and follow the same common
+fields (`section`, `eyebrow`, `title`, `lede`, `notes`, `image_alt`, `motion`, `morph`).
+They use the same header block, `CW`/`CONTENT_BOTTOM` geometry, theme tokens, group
+animations, RTL mirroring and alt-text rules. Research provenance and the 100-model
+catalog are in `references/slide-patterns.md`; complete working examples are
+`examples/patterns-fa/deck.json` (RTL, Persian) and `examples/patterns-en/deck.json`
+(LTR, English).
+
+### `quote`
+
+Portrait media card at reading start + large pull-quote at reading end, with the
+attribution pinned to the bottom.
+
+| Field | Notes |
+|---|---|
+| `quote` | Quote body (aliases: `text`, `title`). Auto-fits 31/27/23.5 pt by length. |
+| `name`, `role`, `source` | Attribution lines under an accent rule (`author` and `title_role` are aliases for name/role). |
+| `eyebrow` | Small kicker above the quote. |
+| `image` / `art` / `seed` / `image_alt` | Portrait visual (photo or art); defaults to theme art. `media_width` default `4.25` in, `focus_y` default `0.42`. |
+| `quote_size` | Optional override for the quote base size. |
+
+### `bento`
+
+4-column ? 2-row bento grid. First tile defaults to a 2?2 hero (unless `hero: false`
+or fewer than 3 items); every other tile is 1?1 by default.
+
+| Field | Notes |
+|---|---|
+| `items[].title` / `label` | Tile heading. |
+| `items[].text` / `desc` | Short supporting copy (? 90 chars). |
+| `items[].value`, `items[].unit` | Optional big metric + small unit. |
+| `items[].icon`, `items[].tag` | Optional Lucide chip or small kicker (icon wins on tall tiles). |
+| `items[].highlight` | Inverted primary tile (first tile is highlighted by default). |
+| `items[].image` / `art` / `seed` / `alt` | Tile becomes an image tile with a dark bottom scrim and light text. |
+| `items[].cols`, `items[].rows`, `items[].span` | Explicit spans (e.g. `{"cols": 2, "rows": 1}` or `"span": [2, 1]`). |
+| `gap` | Tile gap, default `0.22` in. |
+
+Maximum 8 tiles (grid capacity); overflow items are skipped with a clean layout.
+
+### `matrix`
+
+2?2 matrix with axis arrows/captions, optional side insight panel. Two item modes:
+
+| Field | Notes |
+|---|---|
+| `x_axis`, `y_axis` | `{"label": "Effort", "low": "Low", "high": "High"}` or a plain string. Axis captions are mirrored in RTL. |
+| `items` (or `quadrants`) | Four objects in reading order: top-start, top-end, bottom-start, bottom-end: `{"tag": "DO NOW", "title": "Quick wins", "text": "...", "highlight": true}`. |
+| `items[].x`, `items[].y` | Numeric mode: if every item has `x`/`y` in `0..1`, render positioned chips instead of quadrant text (`x` grows from reading start, `y` grows upward; up to 8 chips). |
+| `insight` | Optional side panel: `{"kicker", "value", "label", "text", "items": ["..."]}`. When omitted the matrix uses full width. |
+
+### `funnel`
+
+Centred tapering stage bars (width proportional to `value`, minimum 36%) with label
+inside at reading start, value at reading end and auto conversion chips between stages.
+
+| Field | Notes |
+|---|---|
+| `items[]` | 3?5 stages: `{"label", "value", "unit", "highlight"}`. First stage is highlighted by default. |
+| `insight` | Optional side panel (`kicker`, `value`, `label`, `text`, `items`). |
+| `show_conversion` | `true` forces conversion chips even when ratios are zero. |
+
+### `pyramid`
+
+Layered hierarchy: top layer narrowest, base widest; numbered level circles, label
+centred, optional value at reading end. Each layer is a real rounded shape.
+
+| Field | Notes |
+|---|---|
+| `items` (or `layers`) | 3?6 layers: `{"label", "value", "text", "highlight", "num"}`. Top item is highlighted by default. |
+| `items[].text` | When present, a numbered description column appears at reading end. |
+| `insight` | Replaces the description column with a side insight panel. Without either, the pyramid is centred at 64% width. |
+
+### `roadmap`
+
+Editable Gantt-style roadmap built from shapes (no chart object). Period labels sit
+above a vertical grid; task labels live in the reading-start column; bars fill
+start?end with optional progress overlay, milestone diamond and ?today? line. In RTL
+the time axis starts on the right and periods mirror automatically.
+
+| Field | Notes |
+|---|---|
+| `periods` (or `columns`) | Period labels, default `["Q1","Q2","Q3","Q4"]`. |
+| `items` (or `tasks`) | 1?6 tasks: `{"label", "owner", "note", "start", "end", "progress", "milestone", "highlight"}`. |
+| `start`, `end` | Period numbers (0-based, fractional allowed, end exclusive) or period labels (e.g. `"Q2"`). |
+| `progress` | `0..1` or `0..100`; overlay drawn from reading start. Percent is shown in the task sub-line. |
+| `milestone` | `true` puts a diamond at bar end; a number puts it at that time. |
+| `today` | Optional time position for an accent ?today? vertical line. |
+| `label_width`, `show_legend`, `legend_labels` | Task column width (default `3.05`), legend toggle, and 3 legend labels (defaults localized). |
+
+### `waterfall`
+
+Shape-drawn waterfall/bridge chart (editable bars + connectors, no embedded image).
+
+| Field | Notes |
+|---|---|
+| `items[]` | `{"label", "value", "total": true, "label_value"}`. Deltas float from the running total; `total` bars start at zero. Negative values supported. |
+| `categories`, `values` | Alternative to `items` (array shorthand). |
+| `y_min`, `y_max` | Optional value-axis bounds. |
+| `show_legend`, `legend_labels` | Increase/decrease/total legend (default on, labels localized). |
+| `label_value` | Optional custom text above/in a bar instead of the formatted value. |
+
+### `cycle`
+
+Four-step loop around a centre stat; any other item count falls back to a clean card
+grid with the centre stat as a bottom strip. The ring, direction badges, disc and cards
+are all editable shapes/icons; animation staggers the centre disc and each card.
+
+| Field | Notes |
+|---|---|
+| `center` | `{"kicker", "value", "label"}` in the central disc (also used in fallback strip). |
+| `items[]` | 4 items in reading order: top, reading-end side, bottom, reading-start side (`{"icon", "title", "text", "highlight"}`). Other counts 2?8 render as grid cards. |
+| `items[].highlight` | Inverted card. In the 4-item ring, highlights work on any card. |
+
+### `gallery`
+
+Mosaic photo/art grid with rounded image tiles, optional tag pill and title/caption
+overlaid on a bottom gradient scrim. Grid templates depend on item count: 1 full, 2
+halves, 3 columns, 4 ? 2?2, 5 ? hero 2?2 + four tiles, 6 ? 3?2, 7 ? first tile spans
+2 columns in a 4?2 grid, 8 ? 4?2, more ? 4 columns ? ceil(n/4). Every item supports
+`image`/`art`/`seed`/`alt`, plus `cols`/`rows`/`span` overrides.
+
+| Field | Notes |
+|---|---|
+| `items` (or `photos`) | `{"title", "caption", "tag", "image" or "art", "seed", "alt", "cols", "rows"}`. |
+| `gap` | Tile gap, default `0.2` in. |
+
+### `beforeafter`
+
+Two large image panels (Before at reading start, After at reading end) with label
+pills, bottom scrim titles/captions, a central circular arrow badge and an optional
+verdict bar. Default labels are localized (`???`/`???`, `Before`/`After`).
+
+| Field | Notes |
+|---|---|
+| `before`, `after` | `{"label", "title", "caption", "image" or "art", "seed", "alt"}` (aliases `left`/`right`). |
+| `verdict` | String or `{"text", "icon"}` rendered in a bottom bar; omit for taller panels. |
+| `image_alt` | Alt text per panel (`alt` inside the panel also works). |
+
+### `kpi`
+
+Dashboard metric tiles with delta chip, editable sparkline, goal progress bar and
+note. Up to 4 items render as one row; 5?8 items form a 4?2 grid (compact mode).
+
+| Field | Notes |
+|---|---|
+| `items[].label` / `title` | Small tile label. |
+| `items[].value`, `items[].unit` | Main metric + smaller accent unit. |
+| `items[].delta`, `items[].delta_dir` | Optional change chip; `delta_dir`: `up` (default), `down`, `flat` (alias `trend`). Negative prefixes also infer down. |
+| `items[].sparkline` | 2+ numeric values ? editable open-freeform line + end dot (reversed for RTL reading order). |
+| `items[].progress`, `items[].progress_label` | Goal bar (`0..1` or `0..100`) and optional tiny caption. |
+| `items[].note` / `text` | Small muted explanation under the sparkline. |
+| `items[].icon`, `items[].highlight` | Optional icon chip and inverted tile (first tile highlighted by default). |
+| `note` | Optional footnote under the whole tile grid. |
+
+### `cta`
+
+Content-style closing / next-steps slide (not a hero). Header block, 1?4 numbered action
+cards (or a grid for 5+), each with optional icon, owner/due footer, and a full-width
+primary action bar with a secondary button pill + note/contact line.
+
+| Field | Notes |
+|---|---|
+| `items` (or `steps`) | `{"title", "text", "owner", "due", "icon", "highlight"}`. |
+| `action` / `cta` | `{"label", "note"}` (plain string = label only). `note` holds contact, deadline or decision ask. |
+| `eyebrow`, `title`, `lede` | Standard header fields. |
+
+### Builder helpers used by these layouts
+
+If you are writing a custom layout in `scripts/layouts.py` or `patterns.py`:
+
+- `d.add_chart(shapes, x, y, w, h, cspec, name="Chart")` accepts the full chart spec
+  above (including `stacked_*`, `scatter`, `highlight_point`, `highlight_series`,
+  `callout(s)`, `gridlines`, axis bounds and legend placement) and reverses categories
+  automatically in RTL decks. It returns the chart shape and its series objects.
+- `d.add_sparkline(shapes, x, y, w, h, values, color, *, line_w=2.4, end_dot=True,
+  name="Sparkline")` draws an editable open-freeform polyline plus end dot (values are
+  reversed in RTL decks) and returns the created shapes.
+- `d.blend_hex(a, b, t=0.5)` mixes two hex colours; `blend_hex` is used for muted
+  non-highlighted chart items and quiet surfaces.
+- Shape-drawn charts never use an embedded image: bars are rounded rectangles, progress
+  overlays are clipped shapes, sparklines are freeform paths, and labels are real text
+  boxes inside groups, so PowerPoint Selection Pane / Morph / `edit_deck.py` still work.
 
 ---
 

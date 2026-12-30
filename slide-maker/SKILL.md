@@ -1,6 +1,6 @@
 ---
 name: slide-maker
-description: Build modern, beautiful, fully editable PowerPoint (.pptx) decks from any content - reports, proposals, pitch decks, research talks, team updates, trainings - with smart layouts, generated or sourced visuals, Persian (RTL) and English (LTR) typography, entrance animations, and Morph transitions. Use this skill whenever the user asks for a presentation, slide deck, PowerPoint, pptx, slides, pitch deck, or says "اسلاید"، "پاورپوینت"، "ارائه"، "پرزنتیشن"، "فایل ارائه بساز" - even if they only describe content they want presented and do not mention the word presentation. Also use it when an existing deck needs restyling, RTL fixing, layout cleanup, or animations, or when a document/report must be turned into slides.
+description: Build modern, beautiful, fully editable PowerPoint (.pptx) decks from any content - reports, proposals, pitch decks, research talks, team updates, trainings - with 27 smart layouts (including bento, 2x2 matrix, roadmap, funnel, pyramid, cycle, waterfall, KPI dashboard, quote, gallery, before/after, CTA), native charts with highlights and callouts, generated or sourced visuals, Persian (RTL) and English (LTR) typography, entrance animations, and Morph transitions. Use this skill whenever the user asks for a presentation, slide deck, PowerPoint, pptx, slides, pitch deck, or says "اسلاید"، "پاورپوینت"، "ارائه"، "پرزنتیشن"، "فایل ارائه بساز" - even if they only describe content they want presented and do not mention the word presentation. Also use it when an existing deck needs restyling, RTL fixing, layout cleanup, or animations, or when a document/report must be turned into slides.
 ---
 
 # slide-maker
@@ -13,12 +13,13 @@ The toolkit lives next to this file:
 
 ```
 scripts/    build_deck.py · propose_styles.py · render_qa.py · export_pptx.ps1
-            deckkit.py · layouts.py · motion.py · art.py · icons.py · images.py · setup_fonts.py
+            deckkit.py · layouts.py · patterns.py · motion.py · art.py · icons.py · images.py · setup_fonts.py
             inspect_pptx.py · validate_pptx.py · edit_deck.py · theme_audit.py
 assets/     themes.json (8 presets, WCAG-audited) · fonts/ (Vazirmatn + Poppins) · icons/ (156 Lucide SVGs)
-references/ spec-schema.md · design-system.md · motion.md · visuals.md ·
+references/ spec-schema.md · design-system.md · slide-patterns.md · motion.md · visuals.md ·
             persian-rtl.md · workflow.md · qa-checklist.md
-examples/   strategy-fa/deck.json (16 slides) · pitch-en/deck.json (14 slides) · proposals/brief.json
+examples/   strategy-fa/deck.json (16 slides) · pitch-en/deck.json (14 slides) ·
+            patterns-fa/deck.json (16 slides, RTL) · patterns-en/deck.json (16 slides, LTR) · proposals/brief.json
 ```
 
 New in the toolkit (no extra dependencies):
@@ -36,6 +37,18 @@ New in the toolkit (no extra dependencies):
 - `theme_audit.py` — WCAG contrast audit of every theme pair the layouts use.
 - `build_deck.py --base template.pptx` — inherit a template's master/layouts/theme;
   `.potx` is accepted too. `--validate` runs the static checks right after building.
+- **Pattern pack (12 new layouts, 27 total).** `quote`, `bento`, `matrix` (2×2),
+  `funnel`, `pyramid`, `roadmap` (Gantt from shapes), `waterfall` (shape bridge chart),
+  `cycle`, `gallery` (mosaic), `beforeafter`, `kpi` (delta chip + sparkline + goal bar),
+  `cta` (next steps + action bar). All are editable shapes/text in both RTL and LTR and
+  carry alt text, groups, staggered animation and theme tokens. Research provenance:
+  `references/slide-patterns.md` (100 models, 10 categories, sources + mapping).
+- **Chart upgrades.** `Deck.add_chart` now supports `stacked_column`, `stacked_bar`,
+  `stacked100_column`, `stacked100_bar`, `scatter`, plus `highlight_point` /
+  `highlight_series` (mute the rest), native custom `callout` labels, `gridlines`,
+  axis bounds (`x_min`/`x_max`/`y_min`/`y_max`), `show_value_axis`, `label_size`,
+  `label_color`, `axis_number_format`, `legend_position` and area/marker tuning.
+  `Deck.add_sparkline` draws an editable freeform trend line for KPI tiles.
 
 Run scripts from the skill directory (`python scripts/<name>.py`). Everything is
 Python 3.10+; core deps: `python-pptx`, `Pillow`, `lxml`, `requests`, `resvg-py`
@@ -130,8 +143,10 @@ If they say "you pick", choose the option that best fits kind + audience and say
 
 Author `deck.json` (UTF-8). Full schema with every field per layout:
 `references/spec-schema.md`; design rules: `references/design-system.md`.
-Start from an example (`examples/strategy-fa/deck.json` for Persian,
-`examples/pitch-en/deck.json` for English) and adapt.
+Start from an example (`examples/strategy-fa/deck.json` for a Persian business
+report, `examples/pitch-en/deck.json` for an English pitch,
+`examples/patterns-fa/deck.json` / `examples/patterns-en/deck.json` for all 12 pattern
+layouts and the new chart options) and adapt.
 
 ```json
 {
@@ -166,10 +181,22 @@ Rules that keep quality high:
   (e.g. `target`, `users`, `trending-up`, `shield-check`, `workflow`, `rocket`,
   `database`, `gauge`, `handshake`, `sparkles`). Unknown names silently fall back to
   `sparkles`, so check: `python -c "import sys; sys.path.insert(0,'scripts'); import icons; print(icons.icon_exists('target'))"`.
-- **Charts** are native: `column`, `bar`, `line`, `pie`, `doughnut`, `area`. In RTL decks
-  column/bar/line/area categories are reversed automatically so the first item reads
-  right-to-left; write values in Latin digits. Keep series ≤ 2 (≤ 3 lines) and
-  categories ≤ 7, or the chart turns to noise.
+- **Charts** are native: `column`, `bar`, `line`, `pie`, `doughnut`, `area`,
+  `stacked_column`, `stacked_bar`, `stacked100_column`, `stacked100_bar`, `scatter`.
+  In RTL decks category charts are reversed automatically so the first item reads
+  right-to-left; write values in Latin digits. Keep series ≤ 2 (≤ 3 lines, ≤ 3 stacked)
+  and categories ≤ 7, or the chart turns to noise. For a data story: mute the baseline
+  with `highlight_point` / `highlight_series`, attach a direct `callout`, and hide the
+  value axis when labels are on. Scatter takes `points`/`x`/`y` and axis bounds but has
+  no data labels (OOXML limitation).
+- **Pattern copy budgets**: `quote` ≤ 190 chars; `bento` ≤ 8 tiles × (title ≤ 26,
+  text ≤ 90), one highlighted hero tile; `matrix` 4 quadrants × (title ≤ 24, text ≤ 70);
+  `funnel` 3-5 stages; `pyramid` 3-6 layers; `roadmap` ≤ 6 tasks; `waterfall` ≤ 6 bars;
+  `cycle` 4 cards (any other count becomes a clean grid); `gallery` 1-8 images with
+  captions ≤ 60 chars; `beforeafter` two panels + one-line verdict; `kpi` 4 tiles
+  (5-8 switch to a compact 4×2 grid); `cta` 1-4 action cards + one action bar. Exact
+  fields and defaults: `references/spec-schema.md`; when to use each:
+  `references/slide-patterns.md`.
 - **Tables**: 3-5 columns, ≤ 7 body rows, short cell text. `highlight_row` is 0-based
   over data rows (0 = first data row); use it for totals or the recommended option.
 - **Persian copy**: ZWNJ in compounds (می‌کند، تصمیم‌ها), Persian digits in prose
@@ -262,6 +289,23 @@ and re-render. Two to three passes is normal for a dense deck. When clean, deliv
 | `table` | structured figures | `columns[]`, `rows[][]`, `col_widths[]`, `highlight_row`, `note` |
 | `team` | 3-4 people | `items[{name,role,note,photo}]` (initials generated) |
 | `closing` | thank you / next step (hero) | `eyebrow`, `title`, `subtitle`, `contacts[{icon,value}]` |
+
+### Pattern layouts (all content-style; not hero)
+
+| Layout | Use for | Key fields |
+|---|---|---|
+| `quote` | customer quote, testimonial, leader spotlight | `quote`, `name`, `role`, `source`, `image`/`art`, `image_alt` |
+| `bento` | 4-8 mixed-size highlights (first tile 2×2 hero) | `items[{icon, tag, value, unit, title, text, highlight, image, cols, rows}]`, `hero: false` |
+| `matrix` | 2×2 prioritization with axes + side takeaway | `x_axis`, `y_axis`, `items[{tag, title, text, highlight, x, y}]`, `insight` |
+| `funnel` | conversion stages with conversion rates | `items[{label, value, unit, highlight}]`, `insight`, `show_conversion` |
+| `pyramid` | hierarchy / capability stack, 3-6 layers | `items[{label, value, text, num}]`, `insight` |
+| `roadmap` | Gantt plan with periods, progress, milestones, today line | `periods[]`, `today`, `items[{label, owner, start, end, progress, milestone, highlight}]` |
+| `waterfall` | revenue/cost bridge from total to total | `items[{label, value, total, label_value}]`, `y_min`, `y_max`, `show_legend` |
+| `cycle` | 4-step loop around centre stat (other counts → grid) | `center{kicker, value, label}`, `items[{icon, title, text, highlight}]` |
+| `gallery` | 1-8 photo/art mosaic with captions/tags | `items[{title, caption, tag, image or art, seed, alt, cols, rows}]`, `gap` |
+| `beforeafter` | image-led before/after transformation + verdict | `before{label, title, caption, image/art, alt}`, `after{…}`, `verdict` |
+| `kpi` | 1-8 dashboard metric tiles with deltas, sparklines, goal bars | `items[{label, value, unit, delta, delta_dir, sparkline, progress, progress_label, note, icon, highlight}]` |
+| `cta` | next steps with owners/dates and a primary action bar | `items[{title, text, owner, due, icon}]`, `action{label, note}` |
 
 Every slide also accepts: `section` (persists to following slides), `notes`,
 `motion`, `morph`, `morph_ms`, `bg_alt`, `hero`.
@@ -369,8 +413,10 @@ python scripts/edit_deck.py deck.pptx delete --slide 9
   (Openverse 10/day anonymous). Procedural art is the always-available fallback.
 - Fonts are installed locally, not embedded in the file; a machine without Vazirmatn /
   Poppins will substitute them.
-- Slide layouts are fixed compositions (15 of them). Deep custom illustration/3D or
-  free-form canvas work is outside this skill; use native PowerPoint editing afterwards.
+- Slide layouts are fixed compositions (27 of them: 15 core + 12 pattern layouts). Deep
+  custom illustration/3D or free-form canvas work is outside this skill; use native
+  PowerPoint editing afterwards. Pattern layouts degrade gracefully (unknown optional
+  fields are ignored) but deep nesting of more than 8 cards belongs in `table`/`split`.
 - Copy length budgets are real: if the user insists on long text, switch to layouts
   that can take it (split, table, statement, chart bullets) instead of shrinking type
   below ~11 pt.
@@ -380,6 +426,9 @@ python scripts/edit_deck.py deck.pptx delete --slide 9
   "adopt any existing deck's design system" converter.
 - Overflow detection in `validate_pptx.py` estimates wrapping from bundled font metrics;
   it is a strong pre-screen, not a substitute for reading the PowerPoint render.
+- Scatter charts are native and editable but intentionally carry **no data labels**
+  (OOXML's `scatterChart` has no plot-level `dLbls`); use axis formatting, a side
+  insight, or the `matrix` layout for labelled quadrants.
 - `edit_deck.py` edits text, notes, fill, position, alt text and slide order; it does
   not add new charts/tables or restructure groups.
 
@@ -388,6 +437,7 @@ python scripts/edit_deck.py deck.pptx delete --slide 9
 | File | Read when |
 |---|---|
 | `references/spec-schema.md` | writing `deck.json` - every layout, field, default and budget |
+| `references/slide-patterns.md` | 100 researched modern slide patterns, their composition, sources and layout mapping; use when picking a layout for an idea |
 | `references/design-system.md` | choosing layouts/themes; tokens, grid, type scale, layout catalog |
 | `references/motion.md` | changing animations, Morph matching, click triggers, validation |
 | `references/visuals.md` | deciding images/art/icons, photo credits, offline behaviour |

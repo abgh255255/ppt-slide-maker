@@ -77,6 +77,23 @@
         "validate_pptx.py is run after the edits (0 errors; any overflow warning is addressed) and render_qa.py confirms the edited deck opens in PowerPoint with Morph intact",
         "The agent keeps a backup (.bak) or writes to a copy and reports paths and changes in Persian"
       ]
+    },
+    {
+      "id": 6,
+      "prompt": "برای جلسهٔ مرور استراتژی ۱۴۰۵ یک ارائهٔ ۱۲ اسلایدی فارسی می‌خواهم که فقط به زبان بصری پاورپوینت تکراری نباشد: مرور کلی در یک نگاه، نقشه راه فصلی با پیشرفت و نقاط عطف، اولویت‌بندی پروژه‌ها روی دو محور، شاخص‌های کلیدی با روند، صدای مشتری، و گام‌های بعدی با مالک و تاریخ. داده‌های نمودار را طوری نشان بده که نکتهٔ اصلی فوری دیده شود. تم را خودت انتخاب کن.",
+      "expected_output": "The agent picks a fitting theme (e.g. violet-future or saffron-teal), builds a 12-slide Persian RTL deck using the pattern pack layouts (bento, roadmap, matrix, kpi, quote, cta) plus a chart with highlight_point and callout, validates strict 0 errors/0 warnings, renders in PowerPoint, checks RTL mirroring of the new layouts and delivers evidence.",
+      "files": [
+        "examples/patterns-fa/deck.json"
+      ],
+      "expectations": [
+        "The agent chooses a theme itself and does not stall on the style gate for this 12-slide Persian request",
+        "At least 5 distinct pattern-pack layouts are used (e.g. bento, roadmap, matrix, kpi, quote, cta, funnel, pyramid, cycle, waterfall, gallery, beforeafter)",
+        "The roadmap is shape-drawn and RTL-mirrored (time starts on the right) with progress and at least one milestone; the kpi slide includes editable sparklines and goal progress; the matrix includes axis captions and a side insight or highlighted quadrant",
+        "At least one native chart uses highlight_point or highlight_series and a native callout, and values match the user's data (no invented figures)",
+        "Persian RTL rules hold: Persian digits in prose, ZWNJ kept, charts/table categories read right-to-left and text stays aligned correctly",
+        "validate_pptx.py --strict reports 0 errors and 0 warnings, and PowerPoint QA artifacts (contact sheet / PNGs) were inspected, especially the matrix, roadmap, waterfall and kpi slides in RTL",
+        "The delivered summary is in Persian and mentions the pattern layouts used, the theme, slide count, motion, and any limitations"
+      ]
     }
   ]
 }

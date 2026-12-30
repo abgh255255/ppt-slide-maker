@@ -36,7 +36,11 @@ A plain string is treated as a path if it exists, otherwise as a search `query`.
 For `cover`, `section`, `closing` the visual is full-bleed behind the hero scrims; for
 `split`, `agenda`, `statement`, `team` it goes into a rounded media card and is
 cover-cropped with Pillow to the exact slot aspect ratio (so faces/details are never
-stretched).
+stretched). Pattern layouts use the same resolver per tile: `quote` takes one portrait
+(`media_width`, `focus_y`), `beforeafter` resolves `before`/`after` separately,
+`bento` resolves `items[].image`/`art` per tile, and `gallery` resolves each
+`items[].image`/`art`/`seed` into its mosaic slot — every tile is cover-cropped to its
+own aspect ratio and gets a bottom gradient scrim for overlaid captions.
 
 Extra keys: `orientation` (`landscape` default, `square`, `portrait`), `min_width`
 (default 900), `flip` (mirror), `colors` (ramp override for generated art, list of hex),
@@ -46,9 +50,11 @@ Extra keys: `orientation` (`landscape` default, `square`, `portrait`), `min_widt
 ### Alt text (accessibility)
 
 - Content visuals — a user `path` image or a sourced photo — should be described. Set
-  `"image": {"path": "…", "alt": "…"}` or `"image_alt": "…"` on the slide. Without one,
-  the picture keeps python-pptx's default (the file name), and `validate_pptx.py` lists
-  it under `accessibility` notes and counts it in `pictures without alt text`.
+  `"image": {"path": "…", "alt": "…"}` or `"image_alt": "…"` on the slide; inside
+  pattern layouts use `alt` on each tile (`gallery.items[].alt`,
+  `bento.items[].alt`, `before`/`after.alt`, `quote.image_alt`). Without one, the
+  picture keeps python-pptx's default (the file name), and `validate_pptx.py` lists it
+  under `accessibility` notes and counts it in `pictures without alt text`.
 - Generated procedural art without an explicit `alt` is marked decorative (`descr=""`),
   as are full-bleed backgrounds, scrims and icons — screen readers skip them.
 - `edit_deck.py set-alt --slide N --shape K --alt "…"` fixes an existing file; pass an
@@ -137,6 +143,11 @@ the reading-start side; photos are never flipped. Override with `"flip": true|fa
 | `agenda` | art card on the side, or `no_image` for 5-6 items | visual anchor without competing with the list |
 | `split` | a photo if the topic is concrete (office, lab, product, city); art if it is abstract (transformation, growth) | media card carries the emotional half |
 | `statement` | usually none (typography is the visual); optional quiet art | the quote is the hero |
+| `quote` | one portrait media card (supplied portrait, concrete photo, or theme art) | the face or portrait card anchors the human voice; omit or use art for a brand quote |
+| `gallery` | 1–8 image/art tiles with the same visual family | the mosaic is the content; captions need a darkened bottom edge (handled automatically) |
+| `beforeafter` | two visuals that visibly contrast old vs new | before/after only lands if the two panels look meaningfully different; use distinct `seed`s or `art` styles if using generated art |
+| `bento` | icons/values by default; optionally 1–2 photo tiles | one photo hero tile can carry a feature story, but keep it to ≤ 2 tiles so numbers stay legible |
+| `kpi`, `matrix`, `funnel`, `pyramid`, `roadmap`, `waterfall`, `cycle`, `cta` | icons only (plus editable sparklines in `kpi`) | already dense with structure and labels; pictures would compete with data |
 | `cards`, `features`, `steps`, `timeline`, `stats`, `compare`, `team`, `chart`, `table` | icons only | already dense; pictures would add noise |
 | `team` items | `photo` per person if the user supplied headshots; otherwise initials | initials look intentional; mismatched stock faces look fake |
 

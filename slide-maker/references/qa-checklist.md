@@ -93,7 +93,15 @@ pass; if a new theme fails, darken the foreground token until it passes.
 ### RTL / Persian
 - [ ] Paragraphs right-aligned, bullets on the right, icons on the right of their text.
 - [ ] Grid order: first item (list order in the spec) is on the **right** in RTL for
-      cards, stats, steps, timeline, agenda, team, table columns, chart categories.
+      cards, stats, steps, timeline, agenda, team, table columns, chart categories,
+      bento tiles, matrix quadrants, funnel/pyramid labels, roadmap periods/bars,
+      waterfall bars, cycle cards, gallery tiles, before/after panels, kpi tiles and
+      cta cards.
+- [ ] Mirrored axes and time directions look intentional: matrix y-axis captions sit at
+      the reading-end side, roadmap bars grow from the right and the today line sits at
+      the correct period, waterfall running total flows right→left, KPI sparklines read
+      in the right order, and Persian digits are used for generated values (stage
+      counts, bar labels, progress percentages, task metadata).
 - [ ] Mixed Latin inside Persian (emails, €4M, Ledgerly) renders in logical order, not
       reversed or split oddly.
 - [ ] Persian digits in prose & generated numbers; Latin digits only in chart data.
@@ -109,10 +117,15 @@ pass; if a new theme fails, darken the foreground token until it passes.
 - [ ] `features`: grid balanced (4/6/8 items), cells equal, text no longer than 2 lines.
 - [ ] `steps`: chevrons between cards, not over them; number badges not clipped; text
       fits within card padding.
-- [ ] `chart`: title/legend not clipped; data labels readable (no overlap in doughnut);
-      RTL category order reads right→left; chart panel and insight column heights match;
-      colours contrast with the panel background; number format matches the story
-      (76% not 0.76).
+- [ ] `chart`: title/legend not clipped; data labels readable (no overlap in doughnut
+      or stacked bars); RTL category order reads right→left; chart panel and insight
+      column heights match; colours contrast with the panel background; number format
+      matches the story (76% not 0.76). For `highlight_point`/`highlight_series`: only
+      the intended bar/series is in accent colour, the rest is visibly muted, and the
+      logical index still lands on the same category after RTL reversal. `callout`
+      text is short, legible and not clipped by the plot area. `stacked_*` has the
+      legend below and in-segment labels fit. `scatter` has readable axis bounds and
+      markers but no data labels (unsupported in OOXML).
 - [ ] `table`: header row text fits (no 2-line headers unless designed), highlighted row
       is the intended one, columns widths respect `col_widths`, first column semibold,
       notes under the table don't collide with the footer.
@@ -125,6 +138,48 @@ pass; if a new theme fails, darken the foreground token until it passes.
       notes fit within the card, cards equal height.
 - [ ] `closing`: pills on one line, enough width for the longest contact, dark hero
       scrim keeps text readable over the visual.
+- [ ] `quote`: portrait card not stretched; oversized quote glyph/eyebrow does not
+      collide with the first line; attribution stays pinned at the bottom and the
+      accent rule separates it from the quote.
+- [ ] `bento`: first hero tile is 2×2 and its bigger type stays inside the tile;
+      supporting tiles align on the grid with equal gaps; tag/value/body do not
+      collide; image tiles have readable light text over the bottom scrim.
+- [ ] `matrix`: axis arrows point in the reading direction; low/high captions and axis
+      labels sit outside the plot and do not collide with quadrant titles; quadrant
+      cards keep text inside the panel; highlighted quadrant has sufficient contrast;
+      insight column (if present) matches panel height.
+- [ ] `funnel`: stage bars are centred and taper monotonically (unless values rise —
+      then widths still reflect values); labels/values inside bars are not clipped;
+      conversion chips sit between stages and readable; insight panel aligned.
+- [ ] `pyramid`: layers widen apex → base, are symmetric, and their text fits; level
+      numbers don't overlap labels; the description column/insight doesn't crowd the
+      base layer; top layer is not too narrow for its label (fitter may shrink text).
+- [ ] `roadmap`: period labels align with grid columns; task/owner column does not
+      collide with bars; bars never extend past the last period or slide edge;
+      progress overlay starts at the reading-start edge; milestone diamonds and today
+      line sit on top of the bar in the right period; legend doesn't collide with rows.
+- [ ] `waterfall`: total bars start from zero and are the same height as the end
+      running total implies; connectors sit at the top of positive/negative deltas;
+      negative deltas drop below the running level; labels above/below bars not
+      clipped; axis ticks/legend readable; RTL order and labels are mirrored.
+- [ ] `cycle` (4 items): ring and direction badges are visible around the central disc;
+      card title/body stay within cards; the bottom card leaves a clear gap under the
+      disc; no card touches the slide edges. Non-4 counts: grid cards equal, centre
+      strip does not collide with the footnote.
+- [ ] `gallery`: every tile crop keeps the subject visible (no stretched images);
+      caption/title on the bottom scrim remains readable on light and dark art; tag
+      pills fit; 5/7-item templates don't leave orphan gaps; all tiles inside margins.
+- [ ] `beforeafter`: both panels equal size; labels (`Before`/`After`/`قبل`/`بعد`)
+      in the correct reading order; central arrow badge sits between panels without
+      covering text; verdict bar fits one line and doesn't push panels below the
+      footer.
+- [ ] `kpi`: values + units stay on one line; delta chips are readable and direction
+      matches the data; sparkline stays inside its tile and its end dot is visible;
+      progress bars have sensible fills and captions; notes don't clip; 4-tile row is
+      balanced and 5–8 compact grid stays legible.
+- [ ] `cta`: action cards equal height; numbered badges align; owner/due footers fit on
+      one line; action bar spans the content width, button pill label is not clipped
+      and its note/contact line holds on one line; action bar doesn't touch footer.
 
 ## Troubleshooting
 
@@ -137,6 +192,7 @@ culprit. Known causes and fixes seen in this toolkit:
 | Cause | Fix |
 |---|---|
 | `dLblPos` (data-label position) set on a **doughnut** chart | never set `plot.data_labels.position` for doughnut; `deckkit.add_chart` only sets `BEST_FIT` for `pie`. Doughnut labels use default placement. |
+| `AttributeError: 'CT_ScatterChart' object has no attribute 'dLbls'` | OOXML `scatterChart` has no plot-level data labels. Never enable/attach data labels or callouts to a `scatter` chart; use a side insight or the `matrix` layout for labelled points. |
 | Unknown/empty `c:holeSize` or invalid value | `hole` must be 10-90; patched via XML in `add_chart`. |
 | `p:transition` or `p:timing` in the wrong order, or two transitions | `motion.py` inserts in schema order (`cSld, clrMapOvr, transition, timing, extLst`) and strips existing ones. Check with a zip/XML dump of the slide. |
 | `<p159:morph>` without `mc:Fallback` fade | `motion.add_transition` always writes the AlternateContent wrapper with a Fade fallback. |
